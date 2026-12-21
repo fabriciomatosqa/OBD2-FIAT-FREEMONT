@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,12 +14,29 @@ android {
         minSdk = 23
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.0.1"
+    }
+
+    signingConfigs {
+        create("release") {
+            val encodedStore = System.getenv("AURORA_KEYSTORE_BASE64")
+            if (!encodedStore.isNullOrBlank()) {
+                val storeFilePath = layout.buildDirectory.file("aurora-release.jks").get().asFile
+                storeFilePath.parentFile.mkdirs()
+                storeFilePath.writeBytes(Base64.getDecoder().decode(encodedStore))
+                storeFile = storeFilePath
+                storePassword = System.getenv("AURORA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("AURORA_KEY_ALIAS")
+                keyPassword = System.getenv("AURORA_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        debug { versionNameSuffix = "-debug" }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -25,7 +44,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.15.0")
 }
