@@ -2,7 +2,7 @@
 
 Aplicativo Android experimental para diagnóstico OBD-II genérico da Fiat Freemont.
 
-## Primeira versão (0.1.0)
+## Primeira versão (0.0.1)
 
 - Pareamento/conexão com adaptadores Bluetooth Classic ELM327 (SPP).
 - Inicialização AT básica e seleção automática de protocolo.
@@ -30,6 +30,23 @@ Use somente com o veículo parado. Registre os DTC antes de limpar. Apagar códi
 ## APK
 
 Cada push na branch `main` inicia o GitHub Actions. O APK de depuração fica disponível em **Actions → Build Android APK → Artifacts**. É um APK debug assinado automaticamente para instalação manual; não é uma versão Play Store.
+
+## Atualização pelo próprio aplicativo
+
+O aplicativo consulta automaticamente a API de Releases deste repositório ao iniciar e também oferece o botão **Verificar atualizações**. Quando encontra uma versão mais recente, baixa o arquivo `app-release.apk` anexado à Release e abre o instalador do Android. Por segurança, o Android exige confirmação do usuário; o app não consegue instalar silenciosamente sem privilégios especiais.
+
+As atualizações precisam ser assinadas sempre com o mesmo keystore. Antes de publicar a primeira Release, configure estes GitHub Actions repository secrets:
+
+- `AURORA_KEYSTORE_BASE64`: arquivo JKS codificado em Base64.
+- `AURORA_KEYSTORE_PASSWORD`: senha do keystore.
+- `AURORA_KEY_ALIAS`: alias da chave.
+- `AURORA_KEY_PASSWORD`: senha da chave.
+
+Guarde uma cópia segura do keystore e das senhas. Se perder a chave ou trocar por outra, o Android recusará a atualização por cima da instalação existente.
+
+Para publicar uma nova versão, incremente `versionCode` (sempre crescente) e altere `versionName` em `app/build.gradle.kts`; depois crie e envie uma tag como `v0.0.2`. O workflow **Publish signed Android release** compila e publica o APK na página Releases. O app procura a última Release estável e instala o APK anexado.
+
+Cada push em `main` continua gerando um APK debug em **Actions → Build Android APK → Artifacts**. Esse APK é para testes; use as Releases assinadas para atualizações instaláveis sobre uma versão já instalada.
 
 ## Próximas etapas
 
