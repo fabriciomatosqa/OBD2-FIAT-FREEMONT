@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var updateButton: Button
     private val devices = mutableListOf<BluetoothDevice>()
     private val codes = linkedMapOf<String, String>()
+    private var demoCodes = mutableListOf("P0301" to "Falha de combustão detectada no cilindro 1", "P0118" to "Sinal alto no circuito do sensor de temperatura do motor")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,9 +51,14 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(10, 16, 28)
         buildUi()
         loadVehiclePhoto()
-        requestBluetoothPermissionIfNeeded()
-        loadPairedDevices()
-        checkForUpdates(silent = true)
+        if (BuildConfig.DEMO_MODE) {
+            showStatus("MODO DEMONSTRAÇÃO • dados simulados", true)
+            append("Modo demonstração ativo. Nenhum comando será enviado ao veículo ou adaptador.")
+        } else {
+            requestBluetoothPermissionIfNeeded()
+            loadPairedDevices()
+            checkForUpdates(silent = true)
+        }
     }
 
     private fun buildUi() {
@@ -138,7 +144,13 @@ class MainActivity : Activity() {
         content.addView(vehicleInfo)
 
         val connection = card(surface)
-        connection.addView(section("CONEXÃO OBD2", cyan))
+        connection.addView(section(if (BuildConfig.DEMO_MODE) "AMBIENTE DE DEMONSTRAÇÃO" else "CONEXÃO OBD2", cyan))
+        if (BuildConfig.DEMO_MODE) {
+            connection.addView(TextView(this).apply {
+                text = "SIMULAÇÃO ATIVA • Sem Bluetooth e sem comunicação com o carro. Explore leituras, falhas e comandos com dados fictícios."
+                textSize = 12f; setTextColor(Color.rgb(255, 205, 115)); setPadding(0, dp(4), 0, dp(10))
+            })
+        }
         status = TextView(this).apply { text = "●  Desconectado"; textSize = 14f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(255, 190, 95)); setPadding(0, dp(5), 0, dp(12)) }
         connection.addView(status)
         deviceSpinner = Spinner(this).apply { background = rounded(Color.rgb(10, 17, 33), 12, Color.rgb(47, 65, 94), 1) }
@@ -147,20 +159,31 @@ class MainActivity : Activity() {
         connection.addView(refresh)
         connectButton = makeButton("Conectar ao adaptador", true).apply { setOnClickListener { connectSelected() } }
         connection.addView(connectButton)
+        if (BuildConfig.DEMO_MODE) {
+            deviceSpinner.isEnabled = false
+            refresh.isEnabled = false
+            connectButton.text = "Modo demonstração — sem conexão"
+            connectButton.isEnabled = false
+        }
         content.addView(connection, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(17) })
 
         content.addView(section("CENTRAL DE DIAGNÓSTICO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
         val diagnostics = card(surface)
-        readButton = makeButton("⌕   Ler códigos de falha (DTC)", true).apply { isEnabled = false; setOnClickListener { readFaultCodes() } }
-        liveButton = makeButton("◉   Parâmetros em tempo real", false).apply { isEnabled = false; setOnClickListener { readLiveData() } }
+        readButton = makeButton("⌕   Ler códigos de falha (DTC)", true).apply { isEnabled = BuildConfig.DEMO_MODE; setOnClickListener { readFaultCodes() } }
+        liveButton = makeButton("◉   Parâmetros em tempo real", false).apply { isEnabled = BuildConfig.DEMO_MODE; setOnClickListener { readLiveData() } }
         clearButton = makeButton("⌫   Apagar códigos de falha", false).apply {
-            isEnabled = false
+            isEnabled = BuildConfig.DEMO_MODE
             setOnClickListener {
                 android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("Apagar códigos?")
-                    .setMessage("O comando OBD de limpeza (04) pode apagar dados de diagnóstico e readiness. Salve os códigos antes de prosseguir.")
+                     .setMessage(if (BuildConfig.DEMO_MODE) "Na demonstração, isso apenas limpa a lista fictícia de falhas. Nenhum veículo será alterado." else "O comando OBD de limpeza (04) pode apagar dados de diagnóstico e readiness. Salve os códigos antes de prosseguir.")
                     .setNegativeButton("Cancelar", null)
-                    .setPositiveButton("Apagar") { _, _ -> runCommand("04", "Solicitando limpeza de DTC...") }
+                     .setPositiveButton("Apagar") { _, _ ->
+                        if (BuildConfig.DEMO_MODE) {
+                            demoCodes.clear()
+                            append("SIMULAÇÃO: lista de falhas fictícias limpa. Nenhum veículo foi afetado.")
+                        } else runCommand("04", "Solicitando limpeza de DTC...")
+                    }
                     .show()
             }
         }
@@ -169,7 +192,7 @@ class MainActivity : Activity() {
 
         content.addView(section("MONITORAMENTO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
         val monitor = card(Color.rgb(13, 20, 37))
-        monitor.addView(TextView(this).apply { text = "O QUE ESTA VERSÃO LÊ"; textSize = 10f; letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(cyan) })
+        monitor.addView(TextView(this).apply { text = if (BuildConfig.DEMO_MODE) "PARÂMETROS SIMULADOS • CENÁRIO DIDÁTICO" else "O QUE ESTA VERSÃO LÊ"; textSize = 10f; letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(cyan) })
         listOf("RPM do motor", "Temperatura do líquido de arrefecimento", "Velocidade do veículo", "Tensão informada pelo adaptador").forEach { item ->
             monitor.addView(TextView(this).apply { text = "•  $item"; textSize = 12f; setTextColor(Color.rgb(194, 207, 226)); setPadding(0, dp(6), 0, dp(3)) })
         }
@@ -494,6 +517,11 @@ class MainActivity : Activity() {
     }
 
     private fun readFaultCodes() {
+        if (BuildConfig.DEMO_MODE) {
+            val list = demoCodes.toList()
+            append(if (list.isEmpty()) "SIMULAÇÃO: nenhum código de falha ativo." else "SIMULAÇÃO • CÓDIGOS DE FALHA:\n" + list.joinToString("\n") { "${it.first} — ${it.second}" } + "\n\nEstes códigos são fictícios e servem apenas para testar a interface.")
+            return
+        }
         executor.execute {
             try {
                 val response = command("03")
@@ -535,6 +563,34 @@ class MainActivity : Activity() {
     }
 
     private fun readLiveData() {
+        if (BuildConfig.DEMO_MODE) {
+            val rpm = listOf(760, 785, 820, 910, 1450, 2200).random()
+            val coolant = listOf(88, 91, 94, 96).random()
+            val speed = listOf(0, 0, 12, 35, 58).random()
+            val load = listOf(18, 24, 31, 42, 55).random()
+            val map = listOf(29, 34, 41, 52).random()
+            val throttle = listOf(12, 16, 21, 28).random()
+            val shortTrim = listOf(-2.3, 0.8, 3.1, 5.4).random()
+            val longTrim = listOf(-1.6, 1.2, 2.7).random()
+            val intake = listOf(28, 31, 35, 39).random()
+            val voltage = listOf("13.8 V", "14.1 V", "14.3 V", "14.5 V").random()
+            append("""SIMULAÇÃO • DADOS DO MOTOR
+RPM: $rpm rpm
+Temperatura do arrefecimento: $coolant °C
+Temperatura do ar admitido: $intake °C
+Velocidade: $speed km/h
+Carga calculada: $load%
+Pressão do coletor (MAP): $map kPa
+Abertura da borboleta: $throttle%
+Correção combustível curta B1: $shortTrim%
+Correção combustível longa B1: $longTrim%
+Avanço de ignição: 12.5°
+Tensão do módulo: $voltage
+Tensão do adaptador: $voltage
+
+DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO.""")
+            return
+        }
         executor.execute {
             try {
                 val rpm = command("010C")
