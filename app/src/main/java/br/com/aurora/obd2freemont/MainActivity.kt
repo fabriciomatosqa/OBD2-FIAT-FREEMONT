@@ -12,7 +12,6 @@ import java.net.URL
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothSocket
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.BitmapFactory
@@ -21,19 +20,13 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.*
-import java.io.InputStream
-import java.io.OutputStream
-import java.util.UUID
 import java.util.concurrent.Executors
 import java.security.MessageDigest
 
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private var pendingInstallFile: File? = null
-    private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-    private var socket: BluetoothSocket? = null
-    private var input: InputStream? = null
-    private var output: OutputStream? = null
+    private val obdClient = Elm327BluetoothClient()
     private lateinit var status: TextView
     private lateinit var logEntries: LinearLayout
     private lateinit var logScroll: ScrollView
@@ -590,12 +583,7 @@ class MainActivity : Activity() {
         showStatus("Conectando a ${device.name ?: device.address}...", false)
         executor.execute {
             try {
-                socket?.close()
-                val s = device.createRfcommSocketToServiceRecord(sppUuid)
-                s.connect()
-                socket = s
-                input = s.inputStream
-                output = s.outputStream
+                obdClient.connect(device)
                 val init = listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "ATAT1", "ATST64")
                 init.forEach { command(it) }
                 val discovered = linkedSetOf<Int>()
@@ -642,39 +630,10 @@ class MainActivity : Activity() {
     }
 
     private fun closeConnection() {
-        try { socket?.close() } catch (_: Exception) {}
-        socket = null
-        input = null
-        output = null
+        obdClient.disconnect()
     }
 
-    @Synchronized
-    private fun command(cmd: String): String {
-        val out = output ?: throw IllegalStateException("Sem conexão OBD2")
-        val ins = input ?: throw IllegalStateException("Sem conexão OBD2")
-        // Discard stale bytes before issuing the next command.
-        while (ins.available() > 0) if (ins.read() < 0) break
-        out.write((cmd.trim() + "\r").toByteArray(Charsets.US_ASCII))
-        out.flush()
-        val response = StringBuilder()
-        val deadline = System.currentTimeMillis() + 8000
-        var lastByteAt = System.currentTimeMillis()
-        while (System.currentTimeMillis() < deadline) {
-            if (ins.available() > 0) {
-                val b = ins.read()
-                if (b < 0) break
-                if (b.toChar() == '>') break
-                response.append(b.toChar())
-                lastByteAt = System.currentTimeMillis()
-                if (response.length > 4096) throw IllegalStateException("Resposta ELM327 excedeu o limite esperado")
-            } else {
-                if (response.isNotEmpty() && System.currentTimeMillis() - lastByteAt > 450) break
-                Thread.sleep(20)
-            }
-        }
-        if (response.isEmpty()) throw IllegalStateException("Sem resposta do ELM327 para $cmd")
-        return response.toString().replace("\r", " ").replace("\n", " ").trim()
-    }
+    private fun command(cmd: String): String = obdClient.command(cmd)
 
     private fun runCommand(cmd: String, label: String) {
         executor.execute {
