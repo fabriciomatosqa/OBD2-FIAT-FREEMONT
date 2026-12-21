@@ -626,10 +626,12 @@ class MainActivity : Activity() {
             text = message
             textSize = 12f
             setTextColor(Color.rgb(211, 222, 239))
-            setPadding(dp(8), dp(9), dp(8), dp(9))
-            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            setLineSpacing(dp(1).toFloat(), 1f)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
-        logEntries.addView(entry, 0)
+        logEntries.addView(entry, 0, LinearLayout.LayoutParams(-1, dp(50)))
         if (logEntries.childCount > 1) {
             logEntries.addView(View(this).apply { setBackgroundColor(Color.rgb(39, 55, 82)) },
                 1, LinearLayout.LayoutParams(-1, dp(1)))
