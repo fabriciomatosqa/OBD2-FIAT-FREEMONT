@@ -1,5 +1,3 @@
-import java.util.Base64
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -17,22 +15,16 @@ android {
         applicationId = "br.com.aurora.obd2freemont"
         minSdk = 23
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.0.5"
+        versionCode = 6
+        versionName = "0.0.6"
     }
 
     signingConfigs {
-        create("release") {
-            val encodedStore = System.getenv("AURORA_KEYSTORE_BASE64")
-            if (!encodedStore.isNullOrBlank()) {
-                val storeFilePath = layout.buildDirectory.file("aurora-release.jks").get().asFile
-                storeFilePath.parentFile.mkdirs()
-                storeFilePath.writeBytes(Base64.getDecoder().decode(encodedStore))
-                storeFile = storeFilePath
-                storePassword = System.getenv("AURORA_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("AURORA_KEY_ALIAS")
-                keyPassword = System.getenv("AURORA_KEY_PASSWORD")
-            }
+        create("persistentDebug") {
+            storeFile = rootProject.file(".signing/aurora-obd2.keystore")
+            storePassword = "auroraObd2Key123"
+            keyAlias = "aurora"
+            keyPassword = "auroraObd2Key123"
         }
     }
 
@@ -55,7 +47,7 @@ android {
         debug {
             versionNameSuffix = "-debug"
             // Reuse the persistent release keystore so every CI build can update the installed app.
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("persistentDebug")
         }
         release {
             isMinifyEnabled = false
