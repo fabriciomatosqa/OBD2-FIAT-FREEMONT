@@ -67,7 +67,7 @@ internal object Elm327Protocol {
         val result = linkedMapOf<String, Dtc>()
         var cursor = 0
         while (cursor < bytes.size) {
-            val responseStart = bytes.indexOf(marker, cursor)
+            val responseStart = bytes.indices.firstOrNull { it >= cursor && bytes[it] == marker } ?: -1
             if (responseStart < 0) break
             cursor = responseStart + 1
             while (cursor + 1 < bytes.size && bytes[cursor] != marker) {
