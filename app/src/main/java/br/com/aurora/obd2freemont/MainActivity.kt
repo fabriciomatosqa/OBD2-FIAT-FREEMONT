@@ -98,7 +98,14 @@ class MainActivity : Activity() {
         val shortcutTargets = mutableMapOf<String, View>()
         fun jumpToShortcut(key: String) {
             shortcutTargets[key]?.let { target ->
-                scroll.post { scroll.smoothScrollTo(0, target.top.coerceAtLeast(0)) }
+                scroll.post {
+                    val targetLocation = IntArray(2)
+                    val scrollLocation = IntArray(2)
+                    target.getLocationOnScreen(targetLocation)
+                    scroll.getLocationOnScreen(scrollLocation)
+                    val destination = (scroll.scrollY + targetLocation[1] - scrollLocation[1] - dp(18)).coerceAtLeast(0)
+                    scroll.smoothScrollTo(0, destination)
+                }
             }
         }
 
