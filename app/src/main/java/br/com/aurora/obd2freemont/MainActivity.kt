@@ -54,6 +54,13 @@ class MainActivity : Activity() {
     private var supportedPids: Set<Int> = emptySet()
     private var lastSavedDiagnostic: File? = null
     private val codes = linkedMapOf<String, String>()
+    private lateinit var brandSpinner: Spinner
+    private lateinit var yearSpinner: Spinner
+    private lateinit var modelSpinner: Spinner
+    private lateinit var engineSpinner: Spinner
+    private lateinit var vehicleSpecText: TextView
+    private lateinit var vehicleNameText: TextView
+    private var selectedVehicle: VehicleProfile? = null
     private var demoCodes = mutableListOf("P0301" to "Falha de combustão detectada no cilindro 1", "P0118" to "Sinal alto no circuito do sensor de temperatura do motor")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -127,32 +134,50 @@ class MainActivity : Activity() {
         }
         content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
 
-        content.addView(section("FICHA DO VEÍCULO", cyan).apply { setPadding(0, dp(23), 0, dp(10)) })
-        val vehicleInfo = card(surface)
-        vehicleInfo.addView(TextView(this).apply {
-            text = "FREEMONT BRASIL • LINHA 2012"
-            textSize = 10f; letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(cyan)
-        })
-        listOf(
-            "Motor 2.4 16V gasolina • 4 cilindros • 2.360 cm³",
-            "Potência: 172 cv a 6.000 rpm • Torque: 22,4 kgfm a 4.500 rpm",
-            "Câmbio automático de 4 marchas • tração dianteira",
-            "Comando DOHC com duplo VVT • corrente de distribuição",
-            "Suspensão dianteira McPherson • traseira independente multilink",
-            "Freios a disco nas quatro rodas • ABS",
-            "Comprimento 4.888 mm • entre-eixos 2.890 mm",
-            "Tanque: aproximadamente 77,6 L • pneus variam por versão"
-        ).forEach { item ->
-            vehicleInfo.addView(TextView(this).apply {
-                text = "•  $item"; textSize = 12f; setTextColor(Color.rgb(194, 207, 226))
-                setPadding(0, dp(6), 0, dp(3))
+        content.addView(section("SELECIONE SEU VEÍCULO", cyan).apply { setPadding(0, dp(23), 0, dp(10)) })
+        val selector = card(surface)
+        fun selectorLabel(value: String) {
+            selector.addView(TextView(this).apply {
+                text = value.uppercase(); textSize = 9f; letterSpacing = .12f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(cyan)
+                setPadding(0, dp(8), 0, dp(3))
             })
         }
+        fun selectorSpinner(): Spinner = Spinner(this).apply {
+            background = rounded(Color.rgb(10, 17, 33), 12, Color.rgb(47, 65, 94), 1)
+        }
+        selectorLabel("Marca")
+        brandSpinner = selectorSpinner()
+        selector.addView(brandSpinner, LinearLayout.LayoutParams(-1, dp(48)))
+        selectorLabel("Modelo")
+        modelSpinner = selectorSpinner()
+        selector.addView(modelSpinner, LinearLayout.LayoutParams(-1, dp(48)))
+        selectorLabel("Ano-modelo")
+        yearSpinner = selectorSpinner()
+        selector.addView(yearSpinner, LinearLayout.LayoutParams(-1, dp(48)))
+        selectorLabel("Motorização / versão")
+        engineSpinner = selectorSpinner()
+        selector.addView(engineSpinner, LinearLayout.LayoutParams(-1, dp(48)))
+        vehicleSpecText = TextView(this).apply {
+            textSize = 11f; setTextColor(Color.rgb(190, 207, 229))
+            setPadding(0, dp(12), 0, dp(2)); setLineSpacing(dp(2).toFloat(), 1f)
+        }
+        selector.addView(vehicleSpecText)
+        content.addView(selector)
+
+        content.addView(section("FICHA DO VEÍCULO SELECIONADO", cyan).apply { setPadding(0, dp(20), 0, dp(10)) })
+        val vehicleInfo = card(surface)
+        vehicleNameText = TextView(this).apply {
+            textSize = 12f; letterSpacing = .10f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(cyan); setPadding(0, 0, 0, dp(8))
+        }
+        vehicleInfo.addView(vehicleNameText)
         vehicleInfo.addView(TextView(this).apply {
-            text = "Os dados podem variar entre Emotion e Precision. Confirme versão e VIN antes de usar especificações de manutenção."
-            textSize = 10f; setTextColor(muted); setPadding(0, dp(10), 0, 0)
+            text = "A seleção filtra a aplicação do catálogo. A compatibilidade de cada DTC depende do módulo, motor, ano e calibração; confirme pelo VIN."
+            textSize = 11f; setTextColor(Color.rgb(194, 207, 226))
         })
         content.addView(vehicleInfo)
+        setupVehicleSelector()
 
         val connection = card(surface)
         connection.addView(section(if (BuildConfig.DEMO_MODE) "AMBIENTE DE DEMONSTRAÇÃO" else "CONEXÃO OBD2", cyan))
@@ -261,6 +286,81 @@ class MainActivity : Activity() {
         })
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    private fun setupVehicleSelector() {
+        fun setItems(spinner: Spinner, values: List<String>, selected: String? = null) {
+            val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, values).apply {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            spinner.adapter = adapter
+            if (selected != null) {
+                val index = values.indexOf(selected)
+                if (index >= 0) spinner.setSelection(index)
+            }
+        }
+        setItems(brandSpinner, VehicleCatalog.brands, "Fiat")
+        setItems(modelSpinner, VehicleCatalog.modelsFor("Fiat"), "Freemont")
+        setItems(yearSpinner, VehicleCatalog.yearsFor("Fiat", "Freemont").map(Int::toString), "2012")
+        refreshEngineOptions()
+        brandSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val brand = brandSpinner.selectedItem?.toString() ?: return
+                setItems(modelSpinner, VehicleCatalog.modelsFor(brand))
+                refreshYearOptions()
+            }
+        }
+        modelSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) = refreshYearOptions()
+        }
+        yearSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) = refreshEngineOptions()
+        }
+        engineSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) = updateSelectedVehicle()
+        }
+        updateSelectedVehicle()
+    }
+
+    private fun refreshYearOptions() {
+        val brand = brandSpinner.selectedItem?.toString() ?: return
+        val model = modelSpinner.selectedItem?.toString() ?: return
+        val years = VehicleCatalog.yearsFor(brand, model).map(Int::toString)
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, years).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        yearSpinner.adapter = adapter
+        refreshEngineOptions()
+    }
+
+    private fun refreshEngineOptions() {
+        if (!::brandSpinner.isInitialized || !::modelSpinner.isInitialized || !::yearSpinner.isInitialized) return
+        val brand = brandSpinner.selectedItem?.toString() ?: return
+        val model = modelSpinner.selectedItem?.toString() ?: return
+        val year = yearSpinner.selectedItem?.toString()?.toIntOrNull() ?: return
+        val profiles = VehicleCatalog.enginesFor(brand, model, year)
+        val engines = profiles.map { it.engine }
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, engines).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        engineSpinner.adapter = adapter
+        updateSelectedVehicle()
+    }
+
+    private fun updateSelectedVehicle() {
+        if (!::vehicleSpecText.isInitialized || !::engineSpinner.isInitialized) return
+        val brand = brandSpinner.selectedItem?.toString() ?: return
+        val model = modelSpinner.selectedItem?.toString() ?: return
+        val year = yearSpinner.selectedItem?.toString()?.toIntOrNull() ?: return
+        val engine = engineSpinner.selectedItem?.toString() ?: return
+        val profile = VehicleCatalog.profile(brand, model, year, engine) ?: return
+        selectedVehicle = profile
+        vehicleNameText.text = "$brand $model • $year"
+        vehicleSpecText.text = "MERCADO: ${profile.market}\nCÂMBIO: ${profile.transmission}\n${profile.notes}"
     }
 
     private fun loadVehiclePhoto() {
@@ -718,7 +818,7 @@ class MainActivity : Activity() {
                     val raw = runCatching { command("%02X".format(mode)) }.getOrElse { "NO DATA" }
                     DiagnosticReport.parse(label, mode, marker, raw)
                 }
-                val report = DiagnosticReport.format(readings)
+                val report = DiagnosticReport.format(readings, selectedVehicle?.let { "${it.brand} ${it.model} ${yearSpinner.selectedItem} • ${it.engine} • ${it.transmission}" } ?: "Veículo não selecionado")
                 val saved = runCatching {
                     val dir = File(filesDir, "diagnostics").apply { mkdirs() }
                     val file = File(dir, "scan-${System.currentTimeMillis()}.txt")
