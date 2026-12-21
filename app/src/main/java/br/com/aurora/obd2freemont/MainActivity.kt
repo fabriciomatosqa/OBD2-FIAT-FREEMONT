@@ -417,7 +417,8 @@ class MainActivity : Activity() {
             var temporary: File? = null
             try {
                 val directory = getExternalFilesDir(null) ?: filesDir
-                temporary = File.createTempFile("aurora-obd2-", ".apk", directory)
+                val apkTemp = File.createTempFile("aurora-obd2-", ".apk", directory)
+                temporary = apkTemp
                 val connection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 30000
@@ -432,7 +433,7 @@ class MainActivity : Activity() {
                     val digest = MessageDigest.getInstance("SHA-256")
                     var received = 0L
                     connection.inputStream.use { input ->
-                        temporary.outputStream().use { output ->
+                        apkTemp.outputStream().use { output ->
                             val buffer = ByteArray(64 * 1024)
                             while (true) {
                                 val count = input.read(buffer)
@@ -449,10 +450,10 @@ class MainActivity : Activity() {
                     val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
                     if (actualSha != expectedSha256) throw IllegalStateException("Falha na verificação SHA-256. APK descartado.")
                 } finally { connection.disconnect() }
-                validateUpdatePackage(temporary, versionCode)
+                validateUpdatePackage(apkTemp, versionCode)
                 runOnUiThread {
                     updateButton.isEnabled = true
-                    pendingInstallFile = temporary
+                    pendingInstallFile = apkTemp
                     append("APK verificado: integridade, pacote e assinatura conferidos.")
                     installPendingUpdate()
                 }
@@ -514,6 +515,7 @@ class MainActivity : Activity() {
             val installIntent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 .apply { clipData = android.content.ClipData.newRawUri("Aurora OBD2 update", uri) }
+            pendingInstallFile = null
             startActivity(installIntent)
         } catch (e: Exception) {
             append("Não foi possível abrir o instalador: ${e.message}")
