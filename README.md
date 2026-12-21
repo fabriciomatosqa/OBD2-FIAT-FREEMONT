@@ -1,56 +1,76 @@
 # Aurora OBD2 — Fiat Freemont Edition
 
-Aplicativo Android experimental para diagnóstico OBD-II genérico da Fiat Freemont.
+Aplicativo Android de diagnóstico **OBD-II genérico do módulo de motor/emissões**, com interface Aurora e suporte a adaptadores Bluetooth Classic ELM327 (SPP).
 
-## Primeira versão (0.0.1)
+> O aplicativo não promete acesso a ABS, airbag, BCM, câmbio/TCM ou outros módulos específicos Fiat/Chrysler. Esses módulos exigem protocolos, interfaces e validação próprios.
 
-- Pareamento/conexão com adaptadores Bluetooth Classic ELM327 (SPP).
-- Inicialização AT básica e seleção automática de protocolo.
-- Leitura de DTC armazenados via Service 03.
-- Leitura de RPM (010C), temperatura do líquido de arrefecimento (0105), velocidade (010D) e tensão reportada pelo adaptador (ATRV).
-- Comando de limpeza Service 04 com confirmação explícita.
+## Edições
 
-## Limitações importantes
+- **REAL:** comunicação com adaptador Bluetooth Classic ELM327.
+- **DEMO:** dados fictícios para conhecer a interface; não envia comandos ao carro.
 
-Esta versão é somente um primeiro leitor OBD-II genérico para o módulo de motor/emissões. Ela **não** faz varredura completa de módulos Fiat/Chrysler e não promete acesso a ABS, airbag, BCM, câmbio/TCM ou outros módulos.
+Os pacotes têm IDs diferentes e podem coexistir.
 
-A Freemont (plataforma JF) utiliza redes CAN-C e CAN-IHS. O acesso a módulos adicionais pode exigir interface compatível, gateway/adaptador CAN adequado e implementação de serviços/protocolos específicos. Não envie comandos de configuração, codificação ou atuadores sem documentação e validação.
+## Recursos atuais
 
-A qualidade dos adaptadores ELM327 varia bastante. Muitos clones identificados como V1.5/V2.1 não implementam corretamente todos os comandos. O aplicativo foi desenhado para Bluetooth Classic SPP; adaptadores Wi-Fi ou BLE não são suportados nesta versão.
+- Pareamento e conexão com adaptadores Bluetooth Classic já pareados no Android.
+- Inicialização ELM327 com protocolo automático e configuração de resposta adaptativa.
+- Descoberta dos PIDs genéricos suportados pela ECU.
+- Painel de telemetria com RPM, temperatura, velocidade, tensão, carga e pressão MAP.
+- Leitura de DTC armazenados (Service 03), pendentes (07) e permanentes (0A), quando suportados pela ECU.
+- Consulta básica de readiness (PID 01).
+- Limpeza de DTC pelo Service 04 com confirmação explícita.
+- Atualizações internas via GitHub Releases, com manifesto por edição, SHA-256, validação do pacote e comparação da assinatura digital antes de abrir o instalador Android.
 
-## Como usar
+## Limites técnicos
 
-1. Ligue a ignição (motor desligado para a primeira conexão).
-2. Pareie o adaptador OBD2 nas configurações Bluetooth do Android. PIN comum pode ser 1234 ou 0000, conforme o fabricante.
-3. Abra Aurora OBD2 e selecione o adaptador pareado.
-4. Conecte e leia os códigos ou parâmetros.
+- Compatibilidade depende da ECU, do protocolo e da qualidade do adaptador.
+- Adaptadores Wi-Fi e BLE não são suportados nesta edição; o transporte atual é Bluetooth Classic SPP.
+- Um PID sem resposta ou não suportado não é evidência de defeito.
+- Readiness e DTC devem ser interpretados considerando o estado do veículo e a documentação técnica.
+- A limpeza de DTC pode apagar dados úteis e readiness; registre as informações antes de executar.
+- O app deve ser usado com o veículo parado. Não opere o telefone enquanto dirige.
 
-Use somente com o veículo parado. Registre os DTC antes de limpar. Apagar códigos não corrige a causa e pode apagar dados úteis de diagnóstico.
+## Como conectar
 
-## APK
+1. Conecte o adaptador à tomada OBD-II do veículo.
+2. Ligue a ignição conforme as instruções do adaptador.
+3. Faça o pareamento Bluetooth nas configurações do Android (PIN varia conforme o fabricante).
+4. Abra o Aurora OBD2 REAL, conceda a permissão Bluetooth e selecione o adaptador.
+5. Conecte e aguarde a inicialização do ELM327.
+6. Leia os códigos ou consulte os parâmetros ao vivo.
 
-Cada push na branch `main` inicia o GitHub Actions. O APK de depuração fica disponível em **Actions → Build Android APK → Artifacts**. É um APK debug assinado automaticamente para instalação manual; não é uma versão Play Store.
+## Build e distribuição
 
-## Atualização pelo próprio aplicativo
+Cada push em `main` executa os testes de parser e compila as edições REAL e DEMO.
 
-O aplicativo consulta automaticamente a API de Releases deste repositório ao iniciar e também oferece o botão **Verificar atualizações**. Quando encontra uma versão mais recente, baixa o arquivo `app-release.apk` anexado à Release e abre o instalador do Android. Por segurança, o Android exige confirmação do usuário; o app não consegue instalar silenciosamente sem privilégios especiais.
+Os artefatos de teste ficam disponíveis em GitHub Actions por 14 dias. O workflow também publica uma GitHub Release versionada com:
 
-As atualizações precisam ser assinadas sempre com o mesmo keystore. Antes de publicar a primeira Release, configure estes GitHub Actions repository secrets:
+- `aurora-obd2-real.apk`
+- `aurora-obd2-demo.apk`
+- Manifestos de atualização específicos por edição, contendo versão, pacote, tamanho e SHA-256.
 
-- `AURORA_KEYSTORE_BASE64`: arquivo JKS codificado em Base64.
-- `AURORA_KEYSTORE_PASSWORD`: senha do keystore.
-- `AURORA_KEY_ALIAS`: alias da chave.
-- `AURORA_KEY_PASSWORD`: senha da chave.
+A assinatura debug é preservada pelo cache do GitHub Actions. Se o cache de assinatura for perdido ou expirar, uma nova chave será gerada e o Android não aceitará atualização por cima da instalação antiga. Nesse cenário, será necessária reinstalação. Para distribuição de produção duradoura, o keystore deve ser mantido em backup seguro e fora do cache temporário.
 
-Guarde uma cópia segura do keystore e das senhas. Se perder a chave ou trocar por outra, o Android recusará a atualização por cima da instalação existente.
+## Atualização pelo próprio app
 
-Para publicar uma nova versão, incremente `versionCode` (sempre crescente) e altere `versionName` em `app/build.gradle.kts`; depois crie e envie uma tag como `v0.0.2`. O workflow **Publish signed Android release** compila e publica o APK na página Releases. O app procura a última Release estável e instala o APK anexado.
+O aplicativo consulta a Release Android estável, valida o manifesto da edição instalada, baixa o APK, confere tamanho e SHA-256, verifica nome do pacote, versionCode e certificado de assinatura e então abre o instalador do Android.
 
-Cada push em `main` continua gerando um APK debug em **Actions → Build Android APK → Artifacts**. Esse APK é para testes; use as Releases assinadas para atualizações instaláveis sobre uma versão já instalada.
+A instalação sempre depende da confirmação do usuário e da permissão do Android para instalar aplicativos desconhecidos. O Aurora não instala silenciosamente.
 
-## Próximas etapas
+Para publicar uma nova versão, incremente **versionCode** e **versionName** em `app/build.gradle.kts`. Não reutilize uma tag de Release já publicada.
 
-- Melhorar parser de respostas multi-frame e códigos DTC.
-- Adicionar freeze-frame e readiness monitors.
-- Adicionar gráficos e histórico.
-- Investigar CAN-IHS e módulos específicos da Freemont com hardware compatível.
+## Arquitetura
+
+- `MainActivity.kt`: interface, fluxo de conexão e orquestração.
+- `Elm327Protocol.kt`: parsing independente das respostas ELM327, PIDs e DTC.
+- `app/src/test`: testes de regressão para respostas OBD-II e identificação de códigos.
+- `.github/workflows/build-debug.yml`: testes, build REAL/DEMO, assinatura persistente e publicação.
+
+## Próximas evoluções
+
+- Extrair transporte Bluetooth, casos de uso e atualização para módulos independentes.
+- Histórico local de diagnósticos e relatórios exportáveis.
+- Gráficos de parâmetros ao vivo e sessões gravadas.
+- Freeze frame e monitores de emissões com decodificação completa.
+- Pesquisa técnica de protocolos e módulos específicos da plataforma Fiat Freemont, sem enviar comandos não documentados.
