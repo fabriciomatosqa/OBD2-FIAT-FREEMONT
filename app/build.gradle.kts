@@ -3,16 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val auroraKeystorePath = System.getenv("AURORA_SIGNING_KEYSTORE")
-val auroraStorePassword = System.getenv("AURORA_SIGNING_STORE_PASSWORD")
-val auroraKeyAlias = System.getenv("AURORA_SIGNING_KEY_ALIAS")
-val auroraKeyPassword = System.getenv("AURORA_SIGNING_KEY_PASSWORD")
-val auroraSigningValues = listOf(auroraKeystorePath, auroraStorePassword, auroraKeyAlias, auroraKeyPassword)
-val hasAuroraSigning = auroraSigningValues.all { !it.isNullOrBlank() }
-if (auroraSigningValues.any { !it.isNullOrBlank() } && !hasAuroraSigning) {
-    throw GradleException("Configuração de assinatura Aurora incompleta.")
-}
-
 android {
     buildFeatures {
         buildConfig = true
@@ -30,13 +20,11 @@ android {
     }
 
     signingConfigs {
-        if (hasAuroraSigning) {
-            create("aurora") {
-                storeFile = file(auroraKeystorePath!!)
-                storePassword = auroraStorePassword
-                keyAlias = auroraKeyAlias
-                keyPassword = auroraKeyPassword
-            }
+        create("aurora") {
+            storeFile = rootProject.file(".signing/aurora-obd2.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
@@ -57,15 +45,12 @@ android {
 
     buildTypes {
         debug {
-            if (hasAuroraSigning) {
-                signingConfig = signingConfigs.getByName("aurora")
-            }
+            versionNameSuffix = "-debug"
+            signingConfig = signingConfigs.getByName("aurora")
         }
         release {
             isMinifyEnabled = false
-            if (hasAuroraSigning) {
-                signingConfig = signingConfigs.getByName("aurora")
-            }
+            signingConfig = signingConfigs.getByName("aurora")
         }
     }
 
