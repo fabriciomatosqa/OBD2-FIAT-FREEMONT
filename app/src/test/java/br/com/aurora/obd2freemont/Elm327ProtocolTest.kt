@@ -6,7 +6,7 @@ import org.junit.Test
 
 class Elm327ProtocolTest {
     @Test fun parsesPidWithCommandEcho() {
-        assertEquals(listOf(0x1A, 0xF8), Elm327Protocol.payload("010C\\r41 0C 1A F8>", "410C", 2))
+        assertEquals(listOf(0x1A, 0xF8), Elm327Protocol.payload("010C\r41 0C 1A F8>", "410C", 2))
     }
 
     @Test fun parsesPidWithCanHeader() {
@@ -33,7 +33,7 @@ class Elm327ProtocolTest {
     }
 
     @Test fun detectsSupportedPidBitmap() {
-        val supported = Elm327Protocol.supportedPids("41 00 08 18 00 00", 0x00)
+        val supported = Elm327Protocol.supportedPids("41 00 18 18 00 00", 0x00)
         assertTrue(0x04 in supported)
         assertTrue(0x05 in supported)
         assertTrue(0x0C in supported)
