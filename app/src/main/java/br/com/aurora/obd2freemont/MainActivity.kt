@@ -570,11 +570,23 @@ class MainActivity : Activity() {
         }
         executor.execute {
             try {
-                val response = command("03")
-                val found = decodeDtc(response)
+                val storedRaw = command("03")
+                val pendingRaw = runCatching { command("07") }.getOrDefault("NO DATA")
+                val permanentRaw = runCatching { command("0A") }.getOrDefault("NO DATA")
+                val stored = Elm327Protocol.decodeDtcs(storedRaw, 3)
+                val pending = Elm327Protocol.decodeDtcs(pendingRaw, 7)
+                val permanent = Elm327Protocol.decodeDtcs(permanentRaw, 10)
                 runOnUiThread {
-                    if (found.isEmpty()) append("Leitura de DTC concluída. Nenhum código confirmado foi decodificado. Resposta bruta: $response")
-                    else append("CÓDIGOS ENCONTRADOS:\n" + found.joinToString("\n") + "\n\nSalve os códigos antes de qualquer limpeza.")
+                    val report = buildString {
+                        append("FALHAS CONFIRMADAS (03)\n")
+                        append(if (stored.isEmpty()) "Nenhuma falha confirmada decodificada.\n" else stored.joinToString("\n") { "${it.code} — ${it.description}" } + "\n")
+                        append("\nFALHAS PENDENTES (07)\n")
+                        append(if (pending.isEmpty()) "Nenhuma falha pendente decodificada ou serviço não suportado.\n" else pending.joinToString("\n") { "${it.code} — ${it.description}" } + "\n")
+                        append("\nFALHAS PERMANENTES (0A)\n")
+                        append(if (permanent.isEmpty()) "Nenhuma falha permanente decodificada ou serviço não suportado." else permanent.joinToString("\n") { "${it.code} — ${it.description}" })
+                        append("\n\nRegistre os códigos e dados disponíveis antes de limpar. Resposta sem suporte não significa ausência de defeito.")
+                    }
+                    append(report)
                 }
             } catch (e: Exception) {
                 runOnUiThread { append("Falha ao ler DTC: ${e.message}") }
