@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private lateinit var clearButton: Button
     private lateinit var updateButton: Button
     private val devices = mutableListOf<BluetoothDevice>()
+    private val metricViews = mutableMapOf<String, TextView>()
     private var supportedPids: Set<Int> = emptySet()
     private val codes = linkedMapOf<String, String>()
     private var demoCodes = mutableListOf("P0301" to "Falha de combustão detectada no cilindro 1", "P0118" to "Sinal alto no circuito do sensor de temperatura do motor")
@@ -199,6 +200,22 @@ class MainActivity : Activity() {
         }
         content.addView(monitor)
 
+        content.addView(section("PAINEL EM TEMPO REAL", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
+        val telemetry = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun metricRow(first: Pair<String, String>, second: Pair<String, String>) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(metricTile(first.first, first.second), LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+            row.addView(metricTile(second.first, second.second), LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
+            telemetry.addView(row)
+        }
+        metricRow("RPM", "—" to "Motor")
+        metricRow("Temperatura", "—" to "Arrefecimento")
+        metricRow("Velocidade", "—" to "km/h")
+        metricRow("Tensão ECU", "—" to "Volts")
+        metricRow("Carga", "—" to "Motor")
+        metricRow("MAP", "—" to "kPa")
+        content.addView(telemetry)
+
         content.addView(section("RESULTADOS E LOG", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
         logEntries = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -258,6 +275,29 @@ class MainActivity : Activity() {
             setColor(color); cornerRadius = dp(radius).toFloat()
             if (stroke != null) setStroke(dp(strokeWidth), stroke)
         }
+
+    private fun metricTile(key: String, unit: String): LinearLayout {
+        val tile = card(Color.rgb(15, 27, 48)).apply {
+            setPadding(dp(13), dp(12), dp(13), dp(12))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(4), 0, dp(4)) }
+        }
+        tile.addView(TextView(this).apply {
+            text = key.uppercase(); textSize = 9f; letterSpacing = .12f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(114, 202, 230))
+        })
+        val value = TextView(this).apply {
+            text = "—"; textSize = 22f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE); setPadding(0, dp(5), 0, 0)
+        }
+        tile.addView(value)
+        tile.addView(TextView(this).apply { text = unit; textSize = 10f; setTextColor(Color.rgb(145, 163, 190)) })
+        metricViews[key] = value
+        return tile
+    }
+
+    private fun setMetric(key: String, value: String) {
+        metricViews[key]?.text = value
+    }
 
     private fun card(color: Int): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -609,6 +649,12 @@ class MainActivity : Activity() {
             val longTrim = listOf(-1.6, 1.2, 2.7).random()
             val intake = listOf(28, 31, 35, 39).random()
             val voltage = listOf("13.8 V", "14.1 V", "14.3 V", "14.5 V").random()
+            setMetric("RPM", "$rpm")
+            setMetric("Temperatura", "$coolant °C")
+            setMetric("Velocidade", "$speed")
+            setMetric("Tensão ECU", voltage)
+            setMetric("Carga", "$load%")
+            setMetric("MAP", "$map")
             append("""SIMULAÇÃO • DADOS DO MOTOR
 RPM: $rpm rpm
 Temperatura do arrefecimento: $coolant °C
@@ -644,6 +690,14 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
                 val timing = readPid(0x0E)
                 val moduleVoltage = readPid(0x42)
                 val readiness = readPid(0x01)
+                runOnUiThread {
+                    setMetric("RPM", decodeRpm(rpm))
+                    setMetric("Temperatura", decodeCoolant(coolant))
+                    setMetric("Velocidade", decodeSpeed(speed))
+                    setMetric("Tensão ECU", decodeModuleVoltage(moduleVoltage))
+                    setMetric("Carga", decodePercent(load, "4104"))
+                    setMetric("MAP", decodeMap(map))
+                }
                 val report = buildString {
                     append("DADOS DO MOTOR • OBD-II\n")
                     append("RPM: ${decodeRpm(rpm)}\n")
