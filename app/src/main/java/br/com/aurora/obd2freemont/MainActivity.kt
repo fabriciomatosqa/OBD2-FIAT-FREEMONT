@@ -95,6 +95,12 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(22), dp(20), dp(30))
         }
         scroll.addView(content)
+        val shortcutTargets = mutableMapOf<String, View>()
+        fun jumpToShortcut(key: String) {
+            shortcutTargets[key]?.let { target ->
+                scroll.post { scroll.smoothScrollTo(0, target.top.coerceAtLeast(0)) }
+            }
+        }
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -146,12 +152,13 @@ class MainActivity : Activity() {
         }
         val vehiclePhoto = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            imageAlpha = 158
+            imageAlpha = 142
             colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
                 setSaturation(0.42f)
                 postConcat(android.graphics.ColorMatrix().apply { setScale(0.72f, 0.88f, 1.12f, 1f) })
             })
             contentDescription = "Fiat Freemont"
+            setImageResource(R.drawable.hero_freemont)
         }
         hero.addView(vehiclePhoto, FrameLayout.LayoutParams(-1, -1))
         val heroShade = View(this).apply {
@@ -204,51 +211,72 @@ class MainActivity : Activity() {
         content.addView(hero, LinearLayout.LayoutParams(-1, dp(390)).apply { topMargin = dp(12) })
 
         content.addView(section("CENTRAL DE COMANDO", cyan).apply { setPadding(0, dp(18), 0, dp(8)) })
-        fun homeTile(symbol: String, title: String, description: String, action: () -> Unit): LinearLayout {
+        fun homeTile(key: String, symbol: String, title: String, description: String, action: () -> Unit): LinearLayout {
             val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(10), dp(9), dp(10))
-                background = rounded(Color.rgb(12, 25, 48), 17, Color.rgb(24, 119, 218), 1)
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(5), dp(8), dp(5), dp(8))
+                background = android.util.TypedValue().let { out ->
+                    theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, out, true)
+                    getDrawable(out.resourceId)
+                }
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { action() }
+                contentDescription = "$title. Atalho"
             }
-            tile.addView(TextView(this).apply {
-                text = symbol; textSize = 31f; gravity = Gravity.CENTER
+            val iconBubble = FrameLayout(this).apply {
+                background = rounded(Color.rgb(10, 38, 76), 22, Color.rgb(0, 137, 255), 1)
+                elevation = dp(3).toFloat()
+            }
+            iconBubble.addView(TextView(this).apply {
+                text = symbol; textSize = 30f; gravity = Gravity.CENTER
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setTextColor(Color.rgb(0, 166, 255))
-            }, LinearLayout.LayoutParams(dp(48), dp(58)))
-            val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(7), 0, 0, 0) }
-            copy.addView(TextView(this).apply {
-                text = title; textSize = 13f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(0, 174, 255))
+            }, FrameLayout.LayoutParams(-1, -1))
+            tile.addView(iconBubble, LinearLayout.LayoutParams(dp(54), dp(54)))
+            tile.addView(TextView(this).apply {
+                text = title; textSize = 12f; gravity = Gravity.CENTER
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setTextColor(Color.WHITE)
+                setPadding(0, dp(6), 0, 0)
             })
-            copy.addView(TextView(this).apply {
-                text = description; textSize = 10f; setTextColor(Color.rgb(181, 198, 221))
-                setPadding(0, dp(3), 0, 0)
+            tile.addView(TextView(this).apply {
+                text = description; textSize = 9f; gravity = Gravity.CENTER
+                setTextColor(Color.rgb(164, 185, 213))
+                setPadding(0, dp(2), 0, 0)
             })
-            tile.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
-            tile.addView(TextView(this).apply { text = "›"; textSize = 27f; setTextColor(Color.WHITE) })
+            tile.setOnClickListener {
+                tile.animate().cancel()
+                tile.animate().scaleX(.93f).scaleY(.93f).alpha(.78f)
+                    .setDuration(85).setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .withEndAction {
+                        tile.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(145)
+                            .setInterpolator(android.view.animation.OvershootInterpolator(1.25f)).start()
+                        action()
+                    }.start()
+            }
             return tile
         }
         fun homeRow(left: View, right: View) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            row.addView(left, LinearLayout.LayoutParams(0, dp(88), 1f).apply { rightMargin = dp(5) })
-            row.addView(right, LinearLayout.LayoutParams(0, dp(88), 1f).apply { leftMargin = dp(5) })
-            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            row.addView(left, LinearLayout.LayoutParams(0, dp(112), 1f))
+            row.addView(right, LinearLayout.LayoutParams(0, dp(112), 1f))
+            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
         }
         homeRow(
-            homeTile("⌕", "Ler Falhas", "Verifique os códigos DTC") { readFaultCodes() },
-            homeTile("▤", "Apagar Falhas", "Limpeza OBD-II") { if (::clearButton.isInitialized) clearButton.performClick() }
+            homeTile("faults", "⌕", "Ler Falhas", "Códigos de defeito") { jumpToShortcut("faults") },
+            homeTile("clear", "▤", "Apagar Falhas", "Limpeza OBD-II") { jumpToShortcut("clear") }
         )
         homeRow(
-            homeTile("▥", "Dados em Tempo Real", "Monitore o veículo ao vivo") { if (::liveButton.isInitialized) liveButton.performClick() },
-            homeTile("⌖", "Informações do Veículo", "Marca, modelo e detalhes") { showSelectedVehicle() }
+            homeTile("live", "▥", "Dados em Tempo Real", "Monitoramento ao vivo") { jumpToShortcut("live") },
+            homeTile("vehicle", "⌖", "Informações do Veículo", "Marca, modelo e versão") { jumpToShortcut("vehicle") }
         )
         homeRow(
-            homeTile("▣", "Histórico de Diagnósticos", "Relatórios anteriores") { showDiagnosticHistory() },
-            homeTile("?", "Ajuda e Suporte", "Orientações do Aurora") { showAuroraHelp() }
+            homeTile("history", "▣", "Histórico", "Relatórios anteriores") { showDiagnosticHistory() },
+            homeTile("help", "?", "Ajuda e Suporte", "Orientações Aurora") { showAuroraHelp() }
         )
 
         content.addView(section("SELECIONE SEU VEÍCULO", cyan).apply { setPadding(0, dp(23), 0, dp(10)) })
@@ -281,6 +309,7 @@ class MainActivity : Activity() {
         }
         selector.addView(vehicleSpecText)
         content.addView(selector)
+        shortcutTargets["vehicle"] = selector
 
         content.addView(section("FICHA DO VEÍCULO SELECIONADO", cyan).apply { setPadding(0, dp(20), 0, dp(10)) })
         val vehicleInfo = card(surface)
@@ -350,8 +379,11 @@ class MainActivity : Activity() {
         diagnostics.addView(makeButton("▤   Histórico de diagnósticos", false).apply {
             setOnClickListener { showDiagnosticHistory() }
         })
-        diagnostics.visibility = View.GONE
+        diagnostics.visibility = View.VISIBLE
         content.addView(diagnostics)
+        shortcutTargets["faults"] = readButton
+        shortcutTargets["clear"] = clearButton
+        shortcutTargets["live"] = liveButton
 
         content.addView(section("MONITORAMENTO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
         val monitor = card(Color.rgb(13, 20, 37))
@@ -502,27 +534,7 @@ class MainActivity : Activity() {
     }
 
     private fun loadVehiclePhoto() {
-        val target = findPhotoView(window.decorView) ?: return
-        Thread {
-            try {
-                val connection = (URL("https://upload.wikimedia.org/wikipedia/commons/4/43/Fiat_Freemont_%28front_quarter%29.jpg").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 7000
-                    readTimeout = 7000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "Aurora-OBD2-Android")
-                }
-                val bitmap = try {
-                    if (connection.responseCode != HttpURLConnection.HTTP_OK) null
-                    else connection.inputStream.use { BitmapFactory.decodeStream(it) }
-                } finally { connection.disconnect() }
-                runOnUiThread {
-                    if (bitmap != null) target.setImageBitmap(bitmap)
-                    else target.setBackgroundColor(Color.rgb(18, 31, 51))
-                }
-            } catch (_: Exception) {
-                runOnUiThread { target.setBackgroundColor(Color.rgb(18, 31, 51)) }
-            }
-        }.start()
+        findPhotoView(window.decorView)?.setImageResource(R.drawable.hero_freemont)
     }
 
     private fun findPhotoView(view: View): ImageView? {
