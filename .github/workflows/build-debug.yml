@@ -34,7 +34,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build REAL and DEMO APKs
-        run: gradle --no-daemon assembleRealDebug assembleDemoDebug
+        run: gradle --no-daemon testRealDebugUnitTest testDemoDebugUnitTest assembleRealDebug assembleDemoDebug
 
       - name: Save persistent Android signing key
         uses: actions/cache/save@v4
