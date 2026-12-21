@@ -521,10 +521,14 @@ class MainActivity : Activity() {
         val file = pendingInstallFile ?: return
         if (!file.exists()) {
             pendingInstallFile = null
+            updateButton.text = "↻   Verificar atualizações"
+            updateButton.setOnClickListener { checkForUpdates(silent = false) }
             append("O APK preparado não está mais disponível. Baixe novamente.")
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            updateButton.text = "Instalar atualização baixada"
+            updateButton.setOnClickListener { installPendingUpdate() }
             android.app.AlertDialog.Builder(this)
                 .setTitle("Permitir instalação do Aurora")
                 .setMessage("Ative a permissão para instalar aplicativos desconhecidos. Ao retornar, o Aurora continuará a instalação.")
@@ -545,6 +549,9 @@ class MainActivity : Activity() {
             updateButton.setOnClickListener { checkForUpdates(silent = false) }
             startActivity(installIntent)
         } catch (e: Exception) {
+            pendingInstallFile = file
+            updateButton.text = "Instalar atualização baixada"
+            updateButton.setOnClickListener { installPendingUpdate() }
             append("Não foi possível abrir o instalador: ${e.message}")
         }
     }
