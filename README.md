@@ -50,7 +50,7 @@ Os artefatos de teste ficam disponíveis em GitHub Actions por 14 dias. O workfl
 - `aurora-obd2-demo.apk`
 - Manifestos de atualização específicos por edição, contendo versão, pacote, tamanho e SHA-256.
 
-A assinatura usada nas versões 0.0.10 e posteriores é preservada pelo cache do GitHub Actions. O workflow exige a recuperação exata dessa chave antes de compilar: se o cache não for encontrado, a publicação é bloqueada e nenhuma chave substituta é criada. Isso evita distribuir uma atualização incompatível. O cache ainda é um mecanismo temporário; para distribuição de longo prazo, mantenha um backup seguro do keystore original e migre-o para um armazenamento persistente protegido.
+As edições REAL e DEMO usam o mesmo keystore Aurora permanente, carregado pelo segredo protegido `AURORA_SIGNING_BUNDLE_BASE64` nas configurações do repositório. O workflow falha se o segredo estiver ausente ou inválido e nunca cria uma chave substituta automaticamente. Preserve o keystore original em backup seguro e use a mesma identidade em todas as versões futuras. A migração para essa chave pode exigir uma reinstalação única dos APKs assinados anteriormente com outra identidade.
 
 ## Atualização pelo próprio app
 
