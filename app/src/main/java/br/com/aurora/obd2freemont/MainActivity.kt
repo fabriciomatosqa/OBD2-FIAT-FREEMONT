@@ -481,7 +481,24 @@ class MainActivity : Activity() {
             for (j in start until end) page.addView(all[j])
             pages[starts[i].key] = page
         }
-        pages["clear"] = pages.getValue("faults")
+        // Each shortcut owns its controls; no scrolling to another section.
+        fun moveControl(view: View, destination: LinearLayout) {
+            (view.parent as? android.view.ViewGroup)?.removeView(view)
+            destination.addView(view)
+        }
+        val clearPage = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(24))
+        }
+        clearPage.addView(section("APAGAR FALHAS", cyan))
+        clearPage.addView(TextView(this).apply {
+            text = "A limpeza genérica não corrige a causa da falha. Salve o relatório antes de continuar."
+            setTextColor(muted); textSize = 14f
+            setPadding(0, dp(12), 0, dp(12))
+        })
+        moveControl(clearButton, clearPage)
+        pages["clear"] = clearPage
+        moveControl(liveButton, pages.getValue("live"))
         // The update screen remains accessible from the settings dialog.
         (scroll.parent as? android.view.ViewGroup)?.removeView(scroll)
         scroll.removeView(content)
