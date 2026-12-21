@@ -22,6 +22,11 @@ class Elm327ProtocolTest {
         assertEquals(listOf("P0103"), codes.map { it.code })
     }
 
+    @Test fun decodesCodesFromMultipleRespondingModules() {
+        val codes = Elm327Protocol.decodeDtcs("43 01 03 43 01 04", 3)
+        assertEquals(listOf("P0103", "P0104"), codes.map { it.code })
+    }
+
     @Test fun decodesPendingTroubleCode() {
         val codes = Elm327Protocol.decodeDtcs("47 01 01 00 00", 7)
         assertEquals(listOf("P0101"), codes.map { it.code })
