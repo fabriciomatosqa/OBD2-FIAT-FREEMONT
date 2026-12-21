@@ -198,6 +198,9 @@ class MainActivity : Activity() {
             }
         }
         diagnostics.addView(readButton); diagnostics.addView(liveButton); diagnostics.addView(clearButton)
+        diagnostics.addView(makeButton("▤   Histórico de diagnósticos", false).apply {
+            setOnClickListener { showDiagnosticHistory() }
+        })
         content.addView(diagnostics)
 
         content.addView(section("MONITORAMENTO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
@@ -722,6 +725,24 @@ class MainActivity : Activity() {
                 runOnUiThread { append("Falha ao ler DTC: ${e.message}") }
             }
         }
+    }
+
+    private fun showDiagnosticHistory() {
+        val dir = File(filesDir, "diagnostics")
+        val files = dir.listFiles()?.filter { it.isFile && it.name.startsWith("scan-") && it.name.endsWith(".txt") }
+            ?.sortedByDescending { it.lastModified() }.orEmpty()
+        if (files.isEmpty()) {
+            android.app.AlertDialog.Builder(this).setTitle("Histórico de diagnósticos")
+                .setMessage("Nenhum relatório salvo. Faça uma leitura de códigos no modo REAL para registrar o resultado.")
+                .setPositiveButton("Fechar", null).show()
+            return
+        }
+        android.app.AlertDialog.Builder(this).setTitle("Histórico de diagnósticos")
+            .setItems(files.map { it.name }.toTypedArray()) { _, index ->
+                val report = runCatching { files[index].readText() }.getOrElse { "Não foi possível ler o relatório." }
+                android.app.AlertDialog.Builder(this).setTitle(files[index].name)
+                    .setMessage(report).setPositiveButton("Fechar", null).show()
+            }.setNegativeButton("Voltar", null).show()
     }
 
     private fun decodeDtc(raw: String): List<String> =
