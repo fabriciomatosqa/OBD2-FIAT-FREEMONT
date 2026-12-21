@@ -56,8 +56,7 @@ class MainActivity : Activity() {
             append("Modo demonstração ativo. Nenhum comando será enviado ao veículo ou adaptador.")
             checkForUpdates(silent = true)
         } else {
-            requestBluetoothPermissionIfNeeded()
-            loadPairedDevices()
+            if (hasBluetoothPermissions()) loadPairedDevices() else requestBluetoothPermissionIfNeeded()
             checkForUpdates(silent = true)
         }
     }
@@ -211,7 +210,7 @@ class MainActivity : Activity() {
             background = rounded(Color.rgb(12, 19, 35), 16, Color.rgb(39, 55, 82), 1)
             addView(logEntries)
         }
-        content.addView(logScroll, LinearLayout.LayoutParams(-1, dp(174)))
+        content.addView(logScroll, LinearLayout.LayoutParams(-1, dp(260)))
         append("Tudo pronto para começar. Pareie seu adaptador ELM327 nas configurações Bluetooth do Android e conecte por aqui.")
 
         content.addView(section("APLICATIVO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
@@ -410,15 +409,30 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun hasBluetoothPermissions(): Boolean = Build.VERSION.SDK_INT < 31 ||
+        (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
+         checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED)
+
     private fun requestBluetoothPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= 31 &&
-            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT >= 31 && !hasBluetoothPermissions()) {
             requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN), 701)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 701) {
+            if (hasBluetoothPermissions()) loadPairedDevices()
+            else showStatus("Permissão Bluetooth negada. Autorize para localizar o ELM327.", false)
         }
     }
 
     @Suppress("MissingPermission")
     private fun loadPairedDevices() {
+        if (!hasBluetoothPermissions()) {
+            requestBluetoothPermissionIfNeeded()
+            return
+        }
         try {
             val adapter = BluetoothAdapter.getDefaultAdapter()
             if (adapter == null) {
@@ -500,23 +514,31 @@ class MainActivity : Activity() {
         output = null
     }
 
+    @Synchronized
     private fun command(cmd: String): String {
         val out = output ?: throw IllegalStateException("Sem conexão OBD2")
         val ins = input ?: throw IllegalStateException("Sem conexão OBD2")
-        out.write((cmd + "\r").toByteArray(Charsets.US_ASCII))
+        // Discard stale bytes before issuing the next command.
+        while (ins.available() > 0) if (ins.read() < 0) break
+        out.write((cmd.trim() + "\r").toByteArray(Charsets.US_ASCII))
         out.flush()
         val response = StringBuilder()
-        val deadline = System.currentTimeMillis() + 3500
+        val deadline = System.currentTimeMillis() + 8000
+        var lastByteAt = System.currentTimeMillis()
         while (System.currentTimeMillis() < deadline) {
             if (ins.available() > 0) {
                 val b = ins.read()
                 if (b < 0) break
                 if (b.toChar() == '>') break
                 response.append(b.toChar())
+                lastByteAt = System.currentTimeMillis()
+                if (response.length > 4096) throw IllegalStateException("Resposta ELM327 excedeu o limite esperado")
             } else {
-                Thread.sleep(25)
+                if (response.isNotEmpty() && System.currentTimeMillis() - lastByteAt > 450) break
+                Thread.sleep(20)
             }
         }
+        if (response.isEmpty()) throw IllegalStateException("Sem resposta do ELM327 para $cmd")
         return response.toString().replace("\r", " ").replace("\n", " ").trim()
     }
 
@@ -551,31 +573,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun decodeDtc(raw: String): List<String> {
-        val hex = raw.uppercase().replace(Regex("[^0-9A-F]"), "")
-        val marker = hex.indexOf("43")
-        if (marker < 0 || marker + 2 >= hex.length) return emptyList()
-        val bytes = hex.substring(marker + 2).chunked(2).filter { it.length == 2 }
-        val result = mutableListOf<String>()
-        val prefixes = listOf("P", "C", "B", "U")
-        var index = 0
-        while (index + 1 < bytes.size) {
-            val value = bytes[index].toIntOrNull(16)
-            val secondByte = bytes[index + 1].toIntOrNull(16)
-            if (value == null || secondByte == null) {
-                index += 2
-                continue
-            }
-            if (value != 0 || secondByte != 0) {
-                val first = value shr 6
-                val second = value shr 4 and 0x3
-                val third = value and 0xF
-                result.add("${prefixes[first]}${second}${third.toString(16).uppercase()}${(secondByte shr 4).toString(16).uppercase()}${(secondByte and 0xF).toString(16).uppercase()}")
-            }
-            index += 2
-        }
-        return result.distinct()
-    }
+    private fun decodeDtc(raw: String): List<String> =
+        Elm327Protocol.decodeDtcs(raw, 3).map { "${it.code} — ${it.description}" }
 
     private fun readLiveData() {
         if (BuildConfig.DEMO_MODE) {
@@ -643,12 +642,8 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
         }
     }
 
-    private fun payload(raw: String, marker: String, count: Int): List<Int>? {
-        val hex = raw.uppercase().replace(Regex("[^0-9A-F]"), "")
-        val i = hex.indexOf(marker)
-        if (i < 0 || hex.length < i + marker.length + count * 2) return null
-        return (0 until count).mapNotNull { hex.substring(i + marker.length + it * 2, i + marker.length + it * 2 + 2).toIntOrNull(16) }
-    }
+    private fun payload(raw: String, marker: String, count: Int): List<Int>? =
+        Elm327Protocol.payload(raw, marker, count)
 
     private fun decodeRpm(raw: String): String {
         val b = payload(raw, "410C", 2) ?: return "sem resposta"
@@ -706,10 +701,9 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
             setTextColor(Color.rgb(211, 222, 239))
             setPadding(dp(8), dp(5), dp(8), dp(5))
             setLineSpacing(dp(1).toFloat(), 1f)
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextIsSelectable(true)
         }
-        logEntries.addView(entry, 0, LinearLayout.LayoutParams(-1, dp(50)))
+        logEntries.addView(entry, 0, LinearLayout.LayoutParams(-1, -2))
         if (logEntries.childCount > 1) {
             logEntries.addView(View(this).apply { setBackgroundColor(Color.rgb(39, 55, 82)) },
                 1, LinearLayout.LayoutParams(-1, dp(1)))
