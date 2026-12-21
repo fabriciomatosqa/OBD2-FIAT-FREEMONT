@@ -80,6 +80,33 @@ class MainActivity : Activity() {
         }
     }
 
+    private lateinit var navigationRoot: LinearLayout
+    private lateinit var homeContent: LinearLayout
+    private val pages = mutableMapOf<String, LinearLayout>()
+    private var currentPage: String? = null
+
+    private fun showHomePage(key: String?) {
+        navigationRoot.removeAllViews()
+        currentPage = key
+        if (key == null) {
+            navigationRoot.addView(homeContent, LinearLayout.LayoutParams(-1, -1))
+            return
+        }
+        val page = pages[key] ?: run { showHomePage(null); return }
+        val back = makeButton("‹   Voltar ao início", false).apply {
+            setOnClickListener { showHomePage(null) }
+        }
+        navigationRoot.addView(back, LinearLayout.LayoutParams(-1, -2))
+        (page.parent as? android.view.ViewGroup)?.removeView(page)
+        val scroll = ScrollView(this).apply { addView(page) }
+        navigationRoot.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    @Deprecated("Legacy back navigation")
+    override fun onBackPressed() {
+        if (currentPage != null) showHomePage(null) else super.onBackPressed()
+    }
+
     private fun buildUi() {
         val bg = Color.rgb(7, 11, 24)
         val surface = Color.rgb(17, 25, 44)
@@ -95,18 +122,10 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(22), dp(20), dp(30))
         }
         scroll.addView(content)
+        val pageStarts = linkedMapOf<String, Int>()
         val shortcutTargets = mutableMapOf<String, View>()
         fun jumpToShortcut(key: String) {
-            shortcutTargets[key]?.let { target ->
-                scroll.post {
-                    val targetLocation = IntArray(2)
-                    val scrollLocation = IntArray(2)
-                    target.getLocationOnScreen(targetLocation)
-                    scroll.getLocationOnScreen(scrollLocation)
-                    val destination = (scroll.scrollY + targetLocation[1] - scrollLocation[1] - dp(18)).coerceAtLeast(0)
-                    scroll.smoothScrollTo(0, destination)
-                }
-            }
+            showHomePage(key)
         }
 
         val header = LinearLayout(this).apply {
@@ -135,7 +154,8 @@ class MainActivity : Activity() {
                 android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("Configurações Aurora")
                     .setMessage("Versão: ${BuildConfig.VERSION_NAME}\nEdição: ${if (BuildConfig.DEMO_MODE) "Demonstração" else "Diagnóstico real"}\n\nO adaptador ELM327 é gerenciado pela seção de conexão.")
-                    .setPositiveButton("OK", null).show()
+                    .setNegativeButton("Fechar", null)
+                    .setPositiveButton("Atualizações") { _, _ -> showHomePage("updates") }.show()
             }
         }
         header.addView(settings, LinearLayout.LayoutParams(dp(42), dp(48)))
@@ -215,7 +235,7 @@ class MainActivity : Activity() {
             textSize = 8f; gravity = Gravity.CENTER; setTextColor(Color.rgb(83, 190, 255))
         })
         hero.addView(heroContent, FrameLayout.LayoutParams(-1, -1))
-        content.addView(hero, LinearLayout.LayoutParams(-1, dp(390)).apply { topMargin = dp(12) })
+        content.addView(hero, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
 
         content.addView(section("CENTRAL DE COMANDO", cyan).apply { setPadding(0, dp(18), 0, dp(8)) })
         fun homeTile(key: String, symbol: String, title: String, description: String, action: () -> Unit): LinearLayout {
@@ -269,8 +289,8 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
             }
-            row.addView(left, LinearLayout.LayoutParams(0, dp(112), 1f))
-            row.addView(right, LinearLayout.LayoutParams(0, dp(112), 1f))
+            row.addView(left, LinearLayout.LayoutParams(0, dp(82), 1f))
+            row.addView(right, LinearLayout.LayoutParams(0, dp(82), 1f))
             content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
         }
         homeRow(
@@ -283,9 +303,10 @@ class MainActivity : Activity() {
         )
         homeRow(
             homeTile("history", "▣", "Histórico", "Relatórios anteriores") { showDiagnosticHistory() },
-            homeTile("help", "?", "Ajuda e Suporte", "Orientações Aurora") { showAuroraHelp() }
+            homeTile("connection", "ᛒ", "Conexão OBD2", "Adaptador Bluetooth") { jumpToShortcut("connection") }
         )
 
+        pageStarts["vehicle"] = content.childCount
         content.addView(section("SELECIONE SEU VEÍCULO", cyan).apply { setPadding(0, dp(23), 0, dp(10)) })
         val selector = card(surface)
         fun selectorLabel(value: String) {
@@ -332,6 +353,7 @@ class MainActivity : Activity() {
         content.addView(vehicleInfo)
         setupVehicleSelector()
 
+        pageStarts["connection"] = content.childCount
         val connection = card(surface)
         connection.addView(section(if (BuildConfig.DEMO_MODE) "AMBIENTE DE DEMONSTRAÇÃO" else "CONEXÃO OBD2", cyan))
         if (BuildConfig.DEMO_MODE) {
@@ -356,6 +378,7 @@ class MainActivity : Activity() {
         }
         content.addView(connection, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(17) })
 
+        pageStarts["faults"] = content.childCount
         val diagnostics = card(surface)
         readButton = makeButton("⌕   Ler códigos de falha (DTC)", true).apply { isEnabled = BuildConfig.DEMO_MODE; setOnClickListener { readFaultCodes() } }
         liveButton = makeButton("◉   Iniciar monitoramento", false).apply { isEnabled = BuildConfig.DEMO_MODE; setOnClickListener { toggleLiveMonitoring() } }
@@ -392,6 +415,7 @@ class MainActivity : Activity() {
         shortcutTargets["clear"] = clearButton
         shortcutTargets["live"] = liveButton
 
+        pageStarts["live"] = content.childCount
         content.addView(section("MONITORAMENTO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
         val monitor = card(Color.rgb(13, 20, 37))
         monitor.addView(TextView(this).apply { text = if (BuildConfig.DEMO_MODE) "PARÂMETROS SIMULADOS • CENÁRIO DIDÁTICO" else "O QUE ESTA VERSÃO LÊ"; textSize = 10f; letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(cyan) })
@@ -428,6 +452,7 @@ class MainActivity : Activity() {
         content.addView(logScroll, LinearLayout.LayoutParams(-1, dp(260)))
         append("Tudo pronto para começar. Pareie seu adaptador ELM327 nas configurações Bluetooth do Android e conecte por aqui.")
 
+        pageStarts["updates"] = content.childCount
         content.addView(section("APLICATIVO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
         val updates = card(surface)
         updates.addView(TextView(this).apply { text = "Aurora sempre evoluindo."; textSize = 16f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
@@ -440,15 +465,37 @@ class MainActivity : Activity() {
             text = "AURORA  •  TECNOLOGIA QUE APROXIMA VOCÊ DO SEU CARRO\nUse somente com o veículo parado. Esta versão lê dados OBD-II genéricos do módulo do motor; não substitui diagnóstico profissional nem faz varredura completa de ABS, airbag ou câmbio."
             textSize = 10f; gravity = Gravity.CENTER; setTextColor(Color.rgb(111, 130, 158)); setPadding(dp(8), dp(24), dp(8), dp(8)); setLineSpacing(dp(3).toFloat(), 1f)
         })
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        // Move each functional section to its own page. The home is a fixed layout.
+        val starts = pageStarts.entries.toList()
+        val homeEnd = starts.first().value
+        val all = (0 until content.childCount).map { content.getChildAt(it) }
+        content.removeAllViews()
+        for (i in 0 until homeEnd) content.addView(all[i])
+        for (i in starts.indices) {
+            val start = starts[i].value
+            val end = if (i + 1 < starts.size) starts[i + 1].value else all.size
+            val page = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(12), dp(20), dp(24))
+            }
+            for (j in start until end) page.addView(all[j])
+            pages[starts[i].key] = page
+        }
+        pages["clear"] = pages.getValue("faults")
+        // The update screen remains accessible from the settings dialog.
+        (scroll.parent as? android.view.ViewGroup)?.removeView(scroll)
+        scroll.removeView(content)
+        homeContent = content
+        navigationRoot = root
         setContentView(root)
+        showHomePage(null)
     }
 
     private fun showSelectedVehicle() {
         val profile = selectedVehicle
         val year = selectedVehicleYear
         val details = if (profile == null) "Nenhum veículo selecionado." else
-            "${profile.brand} ${profile.model} • $year\nMotor: ${profile.engine}\nCâmbio: ${profile.transmission}\nMercado: ${profile.market}\n\n${profile.notes}\n\nPara alterar a seleção, use a seção de veículo abaixo da tela inicial."
+            "${profile.brand} ${profile.model} • $year\nMotor: ${profile.engine}\nCâmbio: ${profile.transmission}\nMercado: ${profile.market}\n\n${profile.notes}\n\nPara alterar a seleção, acesse Informações do Veículo na tela inicial."
         android.app.AlertDialog.Builder(this)
             .setTitle("Informações do veículo")
             .setMessage(details)
