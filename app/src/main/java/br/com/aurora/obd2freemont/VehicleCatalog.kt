@@ -23,11 +23,13 @@ object VehicleCatalog {
         VehicleProfile("Fiat", "Freemont", 2011..2016, "2.0 Multijet diesel 140 cv", "Manual 6 marchas / Automático", "Europa", "Aplicação e transmissão variam por mercado."),
         VehicleProfile("Fiat", "Freemont", 2011..2016, "2.0 Multijet diesel 170 cv", "Manual 6 marchas / Automático", "Europa", "Aplicação e transmissão variam por mercado."),
         VehicleProfile("Fiat", "Freemont", 2011..2016, "3.6 V6 gasolina (ERB)", "Automático 6 marchas", "Mercados selecionados", "Confirmar disponibilidade da versão no país e ano."),
-        VehicleProfile("Dodge", "Journey", 2009..2020, "2.4 16V gasolina", "Automático 4 / 6 marchas", "América do Norte / América Latina", "Câmbio depende do ano e configuração."),
-        VehicleProfile("Dodge", "Journey", 2009..2020, "2.7 V6 gasolina", "Automático 6 marchas", "América do Norte", "Disponibilidade varia por ano/mercado."),
-        VehicleProfile("Dodge", "Journey", 2009..2020, "3.5 V6 gasolina", "Automático 6 marchas", "América do Norte", "Disponibilidade varia por ano/mercado."),
-        VehicleProfile("Dodge", "Journey", 2011..2020, "3.6 V6 Pentastar", "Automático 6 marchas", "América do Norte / América Latina", "Confirmar código do motor e transmissão pelo VIN."),
-        VehicleProfile("Dodge", "Journey", 2009..2011, "2.0 CRD diesel", "Manual 6 marchas", "Europa", "Aplicação europeia; confirmar motor pelo VIN.")
+        VehicleProfile("Dodge", "Journey", 2009..2020, "2.4 16V gasolina (ED3)", "Automático 4 marchas / manual 5 marchas", "América do Norte / América Latina / Europa", "Combinações de câmbio e acabamento variam por ano e mercado."),
+        VehicleProfile("Dodge", "Journey", 2009..2010, "2.7 V6 gasolina (EER)", "Automático 6 marchas", "América do Norte / Europa", "Confirmar combustível flex/E85 e configuração pelo VIN."),
+        VehicleProfile("Dodge", "Journey", 2011..2019, "3.6 V6 Pentastar (ERB)", "Automático 6 marchas", "América do Norte / América Latina", "Tração e código de transmissão variam conforme versão."),
+        VehicleProfile("Dodge", "Journey", 2009..2010, "2.0 CRD diesel", "Manual / automático / dupla embreagem", "Europa", "Motor diesel europeu; confirmar tipo exato de transmissão pelo VIN."),
+        VehicleProfile("Dodge", "Journey", 2011..2015, "2.0 MultiJet diesel 136 cv", "Manual 6 marchas / automático", "Europa", "Aplicação europeia; confirmar código de motor."),
+        VehicleProfile("Dodge", "Journey", 2011..2015, "2.0 MultiJet diesel 163 cv", "Manual 6 marchas / automático", "Europa", "Aplicação europeia; confirmar código de motor."),
+        VehicleProfile("Dodge", "Journey", 2011..2015, "2.0 MultiJet diesel 170 cv", "Manual 6 marchas / automático", "Europa", "Aplicação europeia; confirmar código de motor.")
     )
 
     val brands = listOf("Fiat", "Dodge")
