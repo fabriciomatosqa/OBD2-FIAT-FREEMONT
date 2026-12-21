@@ -19,14 +19,7 @@ android {
         versionName = "0.0.6"
     }
 
-    signingConfigs {
-        create("persistentDebug") {
-            storeFile = rootProject.file(".signing/aurora-obd2.keystore")
-            storePassword = "auroraObd2Key123"
-            keyAlias = "aurora"
-            keyPassword = "auroraObd2Key123"
-        }
-    }
+
 
     flavorDimensions += "edition"
     productFlavors {
@@ -46,12 +39,9 @@ android {
     buildTypes {
         debug {
             versionNameSuffix = "-debug"
-            // Reuse the persistent release keystore so every CI build can update the installed app.
-            signingConfig = signingConfigs.getByName("persistentDebug")
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
         }
     }
 
