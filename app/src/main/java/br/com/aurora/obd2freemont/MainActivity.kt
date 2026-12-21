@@ -119,7 +119,7 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(22), dp(20), dp(30))
+            setPadding(dp(16), dp(10), dp(16), dp(10))
         }
         scroll.addView(content)
         val pageStarts = linkedMapOf<String, Int>()
@@ -131,7 +131,7 @@ class MainActivity : Activity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(12))
+            setPadding(0, 0, 0, dp(6))
         }
         val logoMark = TextView(this).apply {
             text = "A"; textSize = 29f; gravity = Gravity.CENTER
@@ -139,7 +139,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             background = rounded(Color.rgb(12, 92, 175), 14, Color.rgb(43, 183, 255), 2)
         }
-        header.addView(logoMark, LinearLayout.LayoutParams(dp(48), dp(48)))
+        header.addView(logoMark, LinearLayout.LayoutParams(dp(42), dp(42)))
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
         brand.addView(TextView(this).apply {
             text = "Aurora OBD2"; textSize = 21f
@@ -178,8 +178,8 @@ class MainActivity : Activity() {
             clipToOutline = true
         }
         val vehiclePhoto = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            imageAlpha = 142
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            imageAlpha = 185
             colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
                 setSaturation(0.42f)
                 postConcat(android.graphics.ColorMatrix().apply { setScale(0.72f, 0.88f, 1.12f, 1f) })
@@ -195,54 +195,28 @@ class MainActivity : Activity() {
             )
         }
         hero.addView(heroShade, FrameLayout.LayoutParams(-1, -1))
+        // Keep the vehicle visible: a compact caption, not a stack of text over the photo.
         val heroContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(12), dp(20), dp(12), dp(15))
+            gravity = Gravity.BOTTOM
+            setPadding(dp(12), dp(6), dp(12), dp(8))
         }
         heroContent.addView(TextView(this).apply {
-            text = "⌁"; textSize = 35f; gravity = Gravity.CENTER; setTextColor(Color.rgb(0, 174, 255))
+            text = "AURORA  •  OBD2"
+            textSize = 15f; gravity = Gravity.CENTER
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-        })
-        heroContent.addView(TextView(this).apply {
-            text = "AURORA"; textSize = 39f; gravity = Gravity.CENTER
-            letterSpacing = .06f
-            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
             setTextColor(Color.WHITE)
-            setShadowLayer(dp(8).toFloat(), 0f, 0f, Color.rgb(0, 117, 255))
-        })
-        heroContent.addView(TextView(this).apply {
-            text = "OBD2"; textSize = 27f; gravity = Gravity.CENTER
-            letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(0, 160, 255))
-        })
-        heroContent.addView(TextView(this).apply {
-            text = "D I A G N Ó S T I C O   A U T O M O T I V O   A V A N Ç A D O"
-            textSize = 8f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            setPadding(0, dp(4), 0, dp(10))
-        })
-        val heroSpacer = View(this)
-        heroContent.addView(heroSpacer, LinearLayout.LayoutParams(1, 0, 1f))
-        heroContent.addView(TextView(this).apply {
-            text = "Seu veículo sempre em boas mãos!"
-            textSize = 17f; gravity = Gravity.CENTER; typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.ITALIC)
-            setTextColor(Color.WHITE)
-            setShadowLayer(dp(5).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
-            setPadding(0, 0, 0, dp(3))
-        })
-        heroContent.addView(TextView(this).apply {
-            text = "F I A T   F R E E M O N T   •   A U R O R A"
-            textSize = 8f; gravity = Gravity.CENTER; setTextColor(Color.rgb(83, 190, 255))
+            setShadowLayer(dp(4).toFloat(), 0f, 1f, Color.BLACK)
         })
         hero.addView(heroContent, FrameLayout.LayoutParams(-1, -1))
-        content.addView(hero, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+        content.addView(hero, LinearLayout.LayoutParams(-1, 0, 1.4f).apply { topMargin = dp(8) })
 
-        content.addView(section("CENTRAL DE COMANDO", cyan).apply { setPadding(0, dp(18), 0, dp(8)) })
+        content.addView(section("CENTRAL DE COMANDO", cyan).apply { setPadding(0, dp(8), 0, dp(3)) })
         fun homeTile(key: String, symbol: String, title: String, description: String, action: () -> Unit): LinearLayout {
             val tile = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(5), dp(8), dp(5), dp(8))
+                setPadding(dp(3), dp(2), dp(3), dp(2))
                 background = android.util.TypedValue().let { out ->
                     theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, out, true)
                     getDrawable(out.resourceId)
@@ -256,21 +230,16 @@ class MainActivity : Activity() {
                 elevation = dp(3).toFloat()
             }
             iconBubble.addView(TextView(this).apply {
-                text = symbol; textSize = 30f; gravity = Gravity.CENTER
+                text = symbol; textSize = 24f; gravity = Gravity.CENTER
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setTextColor(Color.rgb(0, 174, 255))
             }, FrameLayout.LayoutParams(-1, -1))
-            tile.addView(iconBubble, LinearLayout.LayoutParams(dp(54), dp(54)))
+            tile.addView(iconBubble, LinearLayout.LayoutParams(dp(40), dp(40)))
             tile.addView(TextView(this).apply {
                 text = title; textSize = 12f; gravity = Gravity.CENTER
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setTextColor(Color.WHITE)
-                setPadding(0, dp(6), 0, 0)
-            })
-            tile.addView(TextView(this).apply {
-                text = description; textSize = 9f; gravity = Gravity.CENTER
-                setTextColor(Color.rgb(164, 185, 213))
-                setPadding(0, dp(2), 0, 0)
+                setPadding(0, dp(3), 0, 0)
             })
             tile.setOnClickListener {
                 tile.animate().cancel()
@@ -289,9 +258,9 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
             }
-            row.addView(left, LinearLayout.LayoutParams(0, dp(82), 1f))
+            row.addView(left, LinearLayout.LayoutParams(0, -1, 1f))
             row.addView(right, LinearLayout.LayoutParams(0, dp(82), 1f))
-            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
+            content.addView(row, LinearLayout.LayoutParams(-1, 0, 0.65f).apply { bottomMargin = dp(2) })
         }
         homeRow(
             homeTile("faults", "⌕", "Ler Falhas", "Códigos de defeito") { jumpToShortcut("faults") },
@@ -502,6 +471,7 @@ class MainActivity : Activity() {
         // The update screen remains accessible from the settings dialog.
         (scroll.parent as? android.view.ViewGroup)?.removeView(scroll)
         scroll.removeView(content)
+        content.weightSum = 3.35f
         homeContent = content
         navigationRoot = root
         setContentView(root)
