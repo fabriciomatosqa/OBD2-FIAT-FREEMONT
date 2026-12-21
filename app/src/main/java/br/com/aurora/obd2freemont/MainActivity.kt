@@ -699,23 +699,24 @@ class MainActivity : Activity() {
         }
         executor.execute {
             try {
-                val storedRaw = command("03")
-                val pendingRaw = runCatching { command("07") }.getOrDefault("NO DATA")
-                val permanentRaw = runCatching { command("0A") }.getOrDefault("NO DATA")
-                val stored = Elm327Protocol.decodeDtcs(storedRaw, 3)
-                val pending = Elm327Protocol.decodeDtcs(pendingRaw, 7)
-                val permanent = Elm327Protocol.decodeDtcs(permanentRaw, 10)
+                val readings = listOf(
+                    Triple("Confirmadas (03)", 3, "43"),
+                    Triple("Pendentes (07)", 7, "47"),
+                    Triple("Permanentes (0A)", 10, "4A")
+                ).map { (label, mode, marker) ->
+                    val raw = runCatching { command("%02X".format(mode)) }.getOrElse { "NO DATA" }
+                    DiagnosticReport.parse(label, mode, marker, raw)
+                }
+                val report = DiagnosticReport.format(readings)
+                val saved = runCatching {
+                    val dir = File(filesDir, "diagnostics").apply { mkdirs() }
+                    val file = File(dir, "scan-${System.currentTimeMillis()}.txt")
+                    file.writeText(report)
+                    file.name
+                }.getOrNull()
                 runOnUiThread {
-                    val report = buildString {
-                        append("FALHAS CONFIRMADAS (03)\n")
-                        append(if (stored.isEmpty()) "Nenhuma falha confirmada decodificada.\n" else stored.joinToString("\n") { "${it.code} — ${it.description}" } + "\n")
-                        append("\nFALHAS PENDENTES (07)\n")
-                        append(if (pending.isEmpty()) "Nenhuma falha pendente decodificada ou serviço não suportado.\n" else pending.joinToString("\n") { "${it.code} — ${it.description}" } + "\n")
-                        append("\nFALHAS PERMANENTES (0A)\n")
-                        append(if (permanent.isEmpty()) "Nenhuma falha permanente decodificada ou serviço não suportado." else permanent.joinToString("\n") { "${it.code} — ${it.description}" })
-                        append("\n\nRegistre os códigos e dados disponíveis antes de limpar. Resposta sem suporte não significa ausência de defeito.")
-                    }
                     append(report)
+                    append(if (saved != null) "Relatório salvo no histórico local: $saved" else "Não foi possível salvar o relatório local.")
                 }
             } catch (e: Exception) {
                 runOnUiThread { append("Falha ao ler DTC: ${e.message}") }
