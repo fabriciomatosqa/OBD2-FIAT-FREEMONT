@@ -39,7 +39,7 @@ internal object Elm327Protocol {
         val result = mutableListOf<Int>()
         for (token in tokens) {
             val payload = when {
-                token.length >= 8 && token.startsWith("18") -> token.drop(6)
+                token.length >= 8 && token.startsWith("18") -> token.drop(8)
                 token.length >= 6 && token.startsWith("7") && token.take(3).matches(Regex("7E[89A-F]")) -> token.drop(3)
                 else -> token
             }
