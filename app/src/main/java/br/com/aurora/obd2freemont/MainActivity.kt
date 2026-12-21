@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private lateinit var clearButton: Button
     private lateinit var updateButton: Button
     private val devices = mutableListOf<BluetoothDevice>()
+    private var supportedPids: Set<Int> = emptySet()
     private val codes = linkedMapOf<String, String>()
     private var demoCodes = mutableListOf("P0301" to "Falha de combustão detectada no cilindro 1", "P0118" to "Sinal alto no circuito do sensor de temperatura do motor")
 
@@ -470,8 +471,14 @@ class MainActivity : Activity() {
                 socket = s
                 input = s.inputStream
                 output = s.outputStream
-                val init = listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")
+                val init = listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "ATAT1", "ATST64")
                 init.forEach { command(it) }
+                val discovered = linkedSetOf<Int>()
+                listOf(0x00, 0x20, 0x40).forEach { base ->
+                    runCatching { Elm327Protocol.supportedPids(command("01%02X".format(base)), base) }
+                        .getOrDefault(emptySet()).let { discovered.addAll(it) }
+                }
+                supportedPids = discovered
                 runOnUiThread {
                     showStatus("Conectado • ${device.name ?: "OBD2"}", true)
                     connectButton.text = "Desconectar"
@@ -480,7 +487,9 @@ class MainActivity : Activity() {
                     readButton.isEnabled = true
                     liveButton.isEnabled = true
                     clearButton.isEnabled = true
-                    append("Conexão estabelecida. Interface inicializada com protocolo automático. Se não houver resposta, confira ignição ligada e compatibilidade do adaptador.")
+                    append("Conexão estabelecida. Protocolo automático iniciado. " +
+                        if (supportedPids.isEmpty()) "A ECU não informou os PIDs suportados; as leituras serão tentadas individualmente."
+                        else "${supportedPids.size} PIDs suportados identificados.")
                 }
             } catch (e: Exception) {
                 closeConnection()
@@ -607,18 +616,22 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
         }
         executor.execute {
             try {
-                val rpm = command("010C")
-                val coolant = command("0105")
-                val speed = command("010D")
-                val voltage = command("ATRV")
-                val load = command("0104")
-                val map = command("010B")
-                val intake = command("010F")
-                val throttle = command("0111")
-                val shortTrim = command("0106")
-                val longTrim = command("0107")
-                val timing = command("010E")
-                val moduleVoltage = command("0142")
+                fun readPid(pid: Int): String =
+                    if (supportedPids.isNotEmpty() && pid !in supportedPids) "PID não suportado pela ECU"
+                    else runCatching { command("01%02X".format(pid)) }.getOrElse { "Sem resposta: ${it.message}" }
+                val rpm = readPid(0x0C)
+                val coolant = readPid(0x05)
+                val speed = readPid(0x0D)
+                val voltage = runCatching { command("ATRV") }.getOrDefault("sem resposta")
+                val load = readPid(0x04)
+                val map = readPid(0x0B)
+                val intake = readPid(0x0F)
+                val throttle = readPid(0x11)
+                val shortTrim = readPid(0x06)
+                val longTrim = readPid(0x07)
+                val timing = readPid(0x0E)
+                val moduleVoltage = readPid(0x42)
+                val readiness = readPid(0x01)
                 val report = buildString {
                     append("DADOS DO MOTOR • OBD-II\n")
                     append("RPM: ${decodeRpm(rpm)}\n")
@@ -632,8 +645,9 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
                     append("Correção combustível longa B1: ${decodeFuelTrim(longTrim, "4107")}\n")
                     append("Avanço de ignição: ${decodeTiming(timing)}\n")
                     append("Tensão do módulo: ${decodeModuleVoltage(moduleVoltage)}\n")
-                    append("Tensão do adaptador: $voltage\n\n")
-                    append("PIDs dependem do suporte da ECU; 'sem resposta' não significa defeito.")
+                    append("Tensão do adaptador: $voltage\n")
+                    append("Readiness / monitores de emissões: ${decodeReadiness(readiness)}\n\n")
+                    append("PIDs dependem do suporte da ECU; ausência de resposta não confirma defeito.")
                 }
                 runOnUiThread { append(report) }
             } catch (e: Exception) {
@@ -686,6 +700,24 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
     private fun decodeModuleVoltage(raw: String): String {
         val b = payload(raw, "4142", 2) ?: return "sem resposta"
         return "%.2f V".format((b[0] * 256 + b[1]) / 1000.0)
+    }
+
+    private fun decodeReadiness(raw: String): String {
+        val b = payload(raw, "4101", 4) ?: return if (raw.contains("não suportado", true)) raw else "sem resposta"
+        val mil = (b[0] and 0x80) != 0
+        val ignition = if (mil) "MIL acesa" else "MIL apagada"
+        val dtcs = b[0] and 0x7F
+        val monitorNames = listOf("Falha de ignição", "Sistema de combustível", "Componentes gerais",
+            "Catalisador", "Catalisador aquecido", "Sistema EVAP", "Ar secundário",
+            "Refrigerante A/C", "Sensor de oxigênio", "Aquecedor do sensor de oxigênio")
+        val incomplete = mutableListOf<String>()
+        // Readiness bitmaps vary by fuel type; only expose the supported monitor status bits.
+        val statusByte = b[1]
+        monitorNames.take(8).forEachIndexed { index, name ->
+            if ((statusByte and (1 shl (7 - index))) != 0) incomplete += name
+        }
+        return "$ignition • $dtcs DTC(s) informados • Monitores incompletos: " +
+            if (incomplete.isEmpty()) "nenhum sinalizado" else incomplete.joinToString(", ")
     }
 
     private fun showStatus(message: String, connected: Boolean) {
