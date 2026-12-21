@@ -96,49 +96,160 @@ class MainActivity : Activity() {
         }
         scroll.addView(content)
 
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        header.addView(TextView(this).apply {
-            text = "A"; textSize = 25f; gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(27, 155, 198), 17, cyan, 2)
-        }, LinearLayout.LayoutParams(dp(52), dp(52)))
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
-        brand.addView(TextView(this).apply { text = "AURORA"; textSize = 21f; letterSpacing = .16f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
-        brand.addView(TextView(this).apply { text = "VEHICLE INTELLIGENCE"; textSize = 9f; letterSpacing = .18f; setTextColor(cyan) })
-        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(TextView(this).apply {
-            text = "FIAT"; textSize = 13f; letterSpacing = .08f
-            gravity = Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(177, 24, 35), 24, Color.rgb(220, 220, 220), 2)
-        }, LinearLayout.LayoutParams(dp(58), dp(42)).apply { rightMargin = dp(9) })
-        header.addView(TextView(this).apply { text = "OBD / 01"; textSize = 10f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(muted) })
-        content.addView(header)
-
-        val hero = card(Color.rgb(22, 34, 59)).apply {
-            background = rounded(Color.rgb(22, 34, 59), 22, Color.rgb(47, 91, 128), 1)
-            addView(TextView(this@MainActivity).apply { text = "GARAGEM DIGITAL  •  AURORA OBD2"; textSize = 10f; letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(cyan) })
-            addView(TextView(this@MainActivity).apply { text = "Fiat Freemont"; textSize = 28f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); setPadding(0, dp(8), 0, dp(2)) })
-            addView(TextView(this@MainActivity).apply { text = "DIAGNÓSTICO INTELIGENTE DO VEÍCULO"; textSize = 10f; letterSpacing = .08f; setTextColor(muted) })
-            val vehiclePhoto = ImageView(this@MainActivity).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                imageAlpha = 132
-                colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
-                    setSaturation(0.38f)
-                    postConcat(android.graphics.ColorMatrix().apply { setScale(0.82f, 0.94f, 1.12f, 1f) })
-                })
-                background = rounded(Color.rgb(12, 20, 35), 16, Color.rgb(53, 91, 125), 1)
-                clipToOutline = true
-                contentDescription = "Fiat Freemont"
-            }
-            addView(vehiclePhoto, LinearLayout.LayoutParams(-1, dp(205)).apply { topMargin = dp(14) })
-            addView(TextView(this@MainActivity).apply {
-                text = "IMAGEM ILUSTRATIVA • FREEMONT"
-                textSize = 8f; letterSpacing = .08f; setTextColor(muted); setPadding(0, dp(5), 0, 0)
-            })
-            addView(TextView(this@MainActivity).apply { text = "MOTOR  •  OBD-II                                      v${BuildConfig.VERSION_NAME}"; textSize = 10f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(185, 208, 232)); setPadding(0, dp(18), 0, 0) })
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(2), 0, dp(12))
         }
-        content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
+        val logoMark = TextView(this).apply {
+            text = "A"; textSize = 29f; gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(12, 92, 175), 14, Color.rgb(43, 183, 255), 2)
+        }
+        header.addView(logoMark, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
+        brand.addView(TextView(this).apply {
+            text = "Aurora OBD2"; textSize = 21f
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+            setTextColor(Color.WHITE)
+        })
+        brand.addView(TextView(this).apply { text = "DIAGNÓSTICO AUTOMOTIVO AVANÇADO"; textSize = 8f; letterSpacing = .10f; setTextColor(cyan) })
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        val settings = TextView(this).apply {
+            text = "⚙"; textSize = 27f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setOnClickListener {
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Configurações Aurora")
+                    .setMessage("Versão: ${BuildConfig.VERSION_NAME}\nEdição: ${if (BuildConfig.DEMO_MODE) "Demonstração" else "Diagnóstico real"}\n\nO adaptador ELM327 é gerenciado pela seção de conexão.")
+                    .setPositiveButton("OK", null).show()
+            }
+        }
+        header.addView(settings, LinearLayout.LayoutParams(dp(42), dp(48)))
+        val info = TextView(this).apply {
+            text = "ⓘ"; textSize = 27f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setOnClickListener { showAuroraHelp() }
+        }
+        header.addView(info, LinearLayout.LayoutParams(dp(42), dp(48)))
+        content.addView(header)
+        val headerLine = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.TRANSPARENT, cyan, Color.rgb(30, 105, 255), Color.TRANSPARENT)
+            )
+        }
+        content.addView(headerLine, LinearLayout.LayoutParams(-1, dp(2)))
+
+        val hero = FrameLayout(this).apply {
+            background = rounded(Color.rgb(5, 15, 34), 22, Color.rgb(27, 107, 190), 1)
+            clipToOutline = true
+        }
+        val vehiclePhoto = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            imageAlpha = 158
+            colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
+                setSaturation(0.42f)
+                postConcat(android.graphics.ColorMatrix().apply { setScale(0.72f, 0.88f, 1.12f, 1f) })
+            })
+            contentDescription = "Fiat Freemont"
+        }
+        hero.addView(vehiclePhoto, FrameLayout.LayoutParams(-1, -1))
+        val heroShade = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(3, 10, 25), Color.argb(70, 4, 16, 37), Color.rgb(4, 12, 27))
+            )
+        }
+        hero.addView(heroShade, FrameLayout.LayoutParams(-1, -1))
+        val heroContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(12), dp(20), dp(12), dp(15))
+        }
+        heroContent.addView(TextView(this).apply {
+            text = "⌁"; textSize = 35f; gravity = Gravity.CENTER; setTextColor(Color.rgb(0, 174, 255))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+        heroContent.addView(TextView(this).apply {
+            text = "AURORA"; textSize = 39f; gravity = Gravity.CENTER
+            letterSpacing = .06f
+            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setShadowLayer(dp(8).toFloat(), 0f, 0f, Color.rgb(0, 117, 255))
+        })
+        heroContent.addView(TextView(this).apply {
+            text = "OBD2"; textSize = 27f; gravity = Gravity.CENTER
+            letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(0, 160, 255))
+        })
+        heroContent.addView(TextView(this).apply {
+            text = "D I A G N Ó S T I C O   A U T O M O T I V O   A V A N Ç A D O"
+            textSize = 8f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setPadding(0, dp(4), 0, dp(10))
+        })
+        val heroSpacer = View(this)
+        heroContent.addView(heroSpacer, LinearLayout.LayoutParams(1, 0, 1f))
+        heroContent.addView(TextView(this).apply {
+            text = "Seu veículo sempre em boas mãos!"
+            textSize = 17f; gravity = Gravity.CENTER; typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.ITALIC)
+            setTextColor(Color.WHITE)
+            setShadowLayer(dp(5).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+            setPadding(0, 0, 0, dp(3))
+        })
+        heroContent.addView(TextView(this).apply {
+            text = "F I A T   F R E E M O N T   •   A U R O R A"
+            textSize = 8f; gravity = Gravity.CENTER; setTextColor(Color.rgb(83, 190, 255))
+        })
+        hero.addView(heroContent, FrameLayout.LayoutParams(-1, -1))
+        content.addView(hero, LinearLayout.LayoutParams(-1, dp(390)).apply { topMargin = dp(12) })
+
+        content.addView(section("CENTRAL DE COMANDO", cyan).apply { setPadding(0, dp(18), 0, dp(8)) })
+        fun homeTile(symbol: String, title: String, description: String, action: () -> Unit): LinearLayout {
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(10), dp(9), dp(10))
+                background = rounded(Color.rgb(12, 25, 48), 17, Color.rgb(24, 119, 218), 1)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { action() }
+            }
+            tile.addView(TextView(this).apply {
+                text = symbol; textSize = 31f; gravity = Gravity.CENTER
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(0, 166, 255))
+            }, LinearLayout.LayoutParams(dp(48), dp(58)))
+            val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(7), 0, 0, 0) }
+            copy.addView(TextView(this).apply {
+                text = title; textSize = 13f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+            })
+            copy.addView(TextView(this).apply {
+                text = description; textSize = 10f; setTextColor(Color.rgb(181, 198, 221))
+                setPadding(0, dp(3), 0, 0)
+            })
+            tile.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+            tile.addView(TextView(this).apply { text = "›"; textSize = 27f; setTextColor(Color.WHITE) })
+            return tile
+        }
+        fun homeRow(left: View, right: View) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(left, LinearLayout.LayoutParams(0, dp(88), 1f).apply { rightMargin = dp(5) })
+            row.addView(right, LinearLayout.LayoutParams(0, dp(88), 1f).apply { leftMargin = dp(5) })
+            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+        }
+        homeRow(
+            homeTile("⌕", "Ler Falhas", "Verifique os códigos DTC") { readFaultCodes() },
+            homeTile("▤", "Apagar Falhas", "Limpeza OBD-II") { if (::clearButton.isInitialized) clearButton.performClick() }
+        )
+        homeRow(
+            homeTile("▥", "Dados em Tempo Real", "Monitore o veículo ao vivo") { if (::liveButton.isInitialized) liveButton.performClick() },
+            homeTile("⌖", "Informações do Veículo", "Marca, modelo e detalhes") { showSelectedVehicle() }
+        )
+        homeRow(
+            homeTile("▣", "Histórico de Diagnósticos", "Relatórios anteriores") { showDiagnosticHistory() },
+            homeTile("?", "Ajuda e Suporte", "Orientações do Aurora") { showAuroraHelp() }
+        )
 
         content.addView(section("SELECIONE SEU VEÍCULO", cyan).apply { setPadding(0, dp(23), 0, dp(10)) })
         val selector = card(surface)
@@ -209,7 +320,6 @@ class MainActivity : Activity() {
         }
         content.addView(connection, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(17) })
 
-        content.addView(section("CENTRAL DE DIAGNÓSTICO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
         val diagnostics = card(surface)
         readButton = makeButton("⌕   Ler códigos de falha (DTC)", true).apply { isEnabled = BuildConfig.DEMO_MODE; setOnClickListener { readFaultCodes() } }
         liveButton = makeButton("◉   Iniciar monitoramento", false).apply { isEnabled = BuildConfig.DEMO_MODE; setOnClickListener { toggleLiveMonitoring() } }
@@ -240,6 +350,7 @@ class MainActivity : Activity() {
         diagnostics.addView(makeButton("▤   Histórico de diagnósticos", false).apply {
             setOnClickListener { showDiagnosticHistory() }
         })
+        diagnostics.visibility = View.GONE
         content.addView(diagnostics)
 
         content.addView(section("MONITORAMENTO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
@@ -292,6 +403,26 @@ class MainActivity : Activity() {
         })
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    private fun showSelectedVehicle() {
+        val profile = selectedVehicle
+        val year = selectedVehicleYear
+        val details = if (profile == null) "Nenhum veículo selecionado." else
+            "${profile.brand} ${profile.model} • $year\nMotor: ${profile.engine}\nCâmbio: ${profile.transmission}\nMercado: ${profile.market}\n\n${profile.notes}\n\nPara alterar a seleção, use a seção de veículo abaixo da tela inicial."
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Informações do veículo")
+            .setMessage(details)
+            .setPositiveButton("Entendi", null)
+            .show()
+    }
+
+    private fun showAuroraHelp() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Aurora OBD2 • Ajuda")
+            .setMessage("1. Pareie o adaptador ELM327 nas configurações Bluetooth do Android.\n\n2. Selecione o adaptador na seção Conexão OBD2 e conecte.\n\n3. Use Ler Falhas para consultar os códigos genéricos disponíveis.\n\n4. Dados em tempo real inicia o monitoramento dos parâmetros suportados.\n\nA leitura genérica não representa uma varredura completa de ABS, airbag ou transmissão. Apagar falhas não corrige a causa do defeito.")
+            .setPositiveButton("Fechar", null)
+            .show()
     }
 
     private fun setupVehicleSelector() {
