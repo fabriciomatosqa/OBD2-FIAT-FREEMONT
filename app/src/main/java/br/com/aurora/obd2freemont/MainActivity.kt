@@ -48,6 +48,8 @@ class MainActivity : Activity() {
     private lateinit var readButton: Button
     private lateinit var liveButton: Button
     private lateinit var clearButton: Button
+    private lateinit var faultResult: TextView
+    private lateinit var faultStatus: TextView
     private lateinit var updateButton: Button
     private val devices = mutableListOf<BluetoothDevice>()
     private val metricViews = mutableMapOf<String, TextView>()
@@ -264,7 +266,7 @@ class MainActivity : Activity() {
         }
         homeRow(
             homeTile("faults", "⌕", "Ler Falhas", "Códigos de defeito") { jumpToShortcut("faults") },
-            homeTile("clear", "▤", "Apagar Falhas", "Limpeza OBD-II") { jumpToShortcut("clear") }
+            homeTile("clear", "▤", "Apagar Falhas", "Limpeza OBD-II") { jumpToShortcut("faults") }
         )
         homeRow(
             homeTile("live", "▥", "Dados em Tempo Real", "Monitoramento ao vivo") { jumpToShortcut("live") },
@@ -365,6 +367,8 @@ class MainActivity : Activity() {
                      .setPositiveButton("Apagar") { _, _ ->
                         if (BuildConfig.DEMO_MODE) {
                             demoCodes.clear()
+                            faultStatus.text = "● Limpeza simulada"
+                            faultResult.text = "Lista simulada limpa. Faça uma nova leitura."
                             append("SIMULAÇÃO: lista de falhas fictícias limpa. Nenhum veículo foi afetado.")
                          } else {
                             lastSavedDiagnostic = null
@@ -374,7 +378,30 @@ class MainActivity : Activity() {
                     .show()
             }
         }
-        diagnostics.addView(readButton); diagnostics.addView(liveButton); diagnostics.addView(clearButton)
+        diagnostics.addView(section("CENTRAL DE FALHAS", cyan))
+        diagnostics.addView(TextView(this).apply {
+            text = "Leia os códigos, confira o resultado e, se necessário, solicite a limpeza."
+            textSize = 14f; setTextColor(muted); setPadding(0, dp(8), 0, dp(8))
+        })
+        faultStatus = TextView(this).apply {
+            text = "● Aguardando leitura"; textSize = 14f; setTextColor(cyan)
+            setPadding(0, dp(10), 0, dp(8))
+        }
+        diagnostics.addView(faultStatus)
+        diagnostics.addView(readButton)
+        faultResult = TextView(this).apply {
+            text = "Nenhuma leitura realizada nesta sessão."
+            textSize = 14f; setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(Color.rgb(10, 17, 33), 12, Color.rgb(47, 65, 94), 1)
+            setTextIsSelectable(true)
+        }
+        diagnostics.addView(faultResult)
+        diagnostics.addView(clearButton)
+        diagnostics.addView(TextView(this).apply {
+            text = "Apagar não corrige a causa. Códigos permanentes podem permanecer até que o sistema valide o reparo."
+            textSize = 12f; setTextColor(muted); setPadding(0, dp(8), 0, dp(8))
+        })
         diagnostics.addView(makeButton("▤   Histórico de diagnósticos", false).apply {
             setOnClickListener { showDiagnosticHistory() }
         })
@@ -455,18 +482,6 @@ class MainActivity : Activity() {
             (view.parent as? android.view.ViewGroup)?.removeView(view)
             destination.addView(view)
         }
-        val clearPage = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(24))
-        }
-        clearPage.addView(section("APAGAR FALHAS", cyan))
-        clearPage.addView(TextView(this).apply {
-            text = "A limpeza genérica não corrige a causa da falha. Salve o relatório antes de continuar."
-            setTextColor(muted); textSize = 14f
-            setPadding(0, dp(12), 0, dp(12))
-        })
-        moveControl(clearButton, clearPage)
-        pages["clear"] = clearPage
         moveControl(liveButton, pages.getValue("live"))
         // The update screen remains accessible from the settings dialog.
         (scroll.parent as? android.view.ViewGroup)?.removeView(scroll)
@@ -986,9 +1001,15 @@ class MainActivity : Activity() {
         executor.execute {
             try {
                 val result = command(cmd)
-                runOnUiThread { append("$label\n$result") }
+                runOnUiThread {
+                    append("$label\n$result")
+                    if (cmd == "04") {
+                        faultStatus.text = if (result.contains("44")) "● Resposta de limpeza recebida" else "● Limpeza não confirmada"
+                        faultResult.text = "Resposta do adaptador: $result\nFaça nova leitura para verificar os códigos restantes."
+                    }
+                }
             } catch (e: Exception) {
-                runOnUiThread { append("Erro: ${e.message}") }
+                runOnUiThread { append("Erro: ${e.message}"); if (cmd == "04") { faultStatus.text = "● Erro na limpeza"; faultResult.text = "Não foi possível confirmar a limpeza: ${e.message}" } }
             }
         }
     }
@@ -996,9 +1017,14 @@ class MainActivity : Activity() {
     private fun readFaultCodes() {
         if (BuildConfig.DEMO_MODE) {
             val list = demoCodes.toList()
+            faultStatus.text = "● Leitura simulada concluída"
+            faultResult.text = if (list.isEmpty()) "Nenhum código simulado." else list.joinToString("\n") { "${it.first} — ${it.second}" }
             append(if (list.isEmpty()) "SIMULAÇÃO: nenhum código de falha ativo." else "SIMULAÇÃO • CÓDIGOS DE FALHA:\n" + list.joinToString("\n") { "${it.first} — ${it.second}" } + "\n\nEstes códigos são fictícios e servem apenas para testar a interface.")
             return
         }
+        faultStatus.text = "● Lendo códigos..."
+        faultResult.text = "Aguardando resposta do adaptador."
+        readButton.isEnabled = false
         executor.execute {
             try {
                 val readings = listOf(
@@ -1018,11 +1044,14 @@ class MainActivity : Activity() {
                 }.getOrNull()
                 runOnUiThread {
                     lastSavedDiagnostic = saved
+                    faultStatus.text = "● Leitura concluída"
+                    faultResult.text = report
+                    readButton.isEnabled = true
                     append(report)
                     append(if (saved != null) "Relatório salvo no histórico local: ${saved.name}" else "Não foi possível salvar o relatório local.")
                 }
             } catch (e: Exception) {
-                runOnUiThread { append("Falha ao ler DTC: ${e.message}") }
+                runOnUiThread { faultStatus.text = "● Erro na leitura"; faultResult.text = "Falha ao ler DTC: ${e.message}"; readButton.isEnabled = true; append("Falha ao ler DTC: ${e.message}") }
             }
         }
     }
