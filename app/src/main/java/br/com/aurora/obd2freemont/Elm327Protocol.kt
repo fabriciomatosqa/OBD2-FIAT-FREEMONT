@@ -64,17 +64,25 @@ internal object Elm327Protocol {
     fun decodeDtcs(raw: String, mode: Int): List<Dtc> {
         val marker = when (mode) { 3 -> 0x43; 7 -> 0x47; 10 -> 0x4A; else -> return emptyList() }
         val bytes = responseBytes(raw)
-        val start = bytes.indexOf(marker)
-        if (start < 0) return emptyList()
-        return bytes.drop(start + 1).chunked(2).mapNotNull { pair ->
-            if (pair.size != 2 || (pair[0] == 0 && pair[1] == 0)) return@mapNotNull null
-            val first = pair[0]
-            val family = listOf('P', 'C', 'B', 'U')[first ushr 6]
-            val second = (first ushr 4) and 0x3
-            val third = first and 0xF
-            val code = "${family}${second}${third.toString(16).uppercase()}${pair[1].toString(16).uppercase().padStart(2, '0')}"
-            Dtc(code, descriptions[code] ?: "Descrição específica não cadastrada; consulte a documentação do fabricante.")
-        }.distinctBy { it.code }
+        val result = linkedMapOf<String, Dtc>()
+        var cursor = 0
+        while (cursor < bytes.size) {
+            val responseStart = bytes.indexOf(marker, cursor)
+            if (responseStart < 0) break
+            cursor = responseStart + 1
+            while (cursor + 1 < bytes.size && bytes[cursor] != marker) {
+                val first = bytes[cursor]
+                val secondByte = bytes[cursor + 1]
+                cursor += 2
+                if (first == 0 && secondByte == 0) continue
+                val family = listOf('P', 'C', 'B', 'U')[first ushr 6]
+                val second = (first ushr 4) and 0x3
+                val third = first and 0xF
+                val code = "${family}${second}${third.toString(16).uppercase()}${secondByte.toString(16).uppercase().padStart(2, '0')}"
+                result[code] = Dtc(code, descriptions[code] ?: "Descrição específica não cadastrada; consulte a documentação do fabricante.")
+            }
+        }
+        return result.values.toList()
     }
 
     fun supportedPids(raw: String, basePid: Int): Set<Int> {
