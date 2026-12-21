@@ -51,7 +51,7 @@ jobs:
 
       - name: Generate secure update manifests
         run: |
-          echo "APP_VERSION_CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\\1/p' app/build.gradle.kts | head -1)" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)" >> "$GITHUB_ENV"
           python3 - <<'PY'
           import hashlib, json, os
           version = os.environ["APP_VERSION"]
