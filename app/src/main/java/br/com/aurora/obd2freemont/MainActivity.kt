@@ -565,12 +565,11 @@ class MainActivity : Activity() {
     }
 
     private fun hasBluetoothPermissions(): Boolean = Build.VERSION.SDK_INT < 31 ||
-        (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
-         checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED)
+        checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
     private fun requestBluetoothPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= 31 && !hasBluetoothPermissions()) {
-            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN), 701)
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 701)
         }
     }
 
