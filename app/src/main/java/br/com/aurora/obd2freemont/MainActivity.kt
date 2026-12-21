@@ -17,14 +17,27 @@ import android.graphics.Color
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.*
 import java.util.concurrent.Executors
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val liveReadInProgress = AtomicBoolean(false)
+    private var monitoringActive = false
+    private val monitorTask = object : Runnable {
+        override fun run() {
+            if (!monitoringActive) return
+            readLiveData(logResult = false)
+            mainHandler.postDelayed(this, 2500)
+        }
+    }
     private var pendingInstallFile: File? = null
     private val obdClient = Elm327BluetoothClient()
     private lateinit var status: TextView
@@ -167,7 +180,7 @@ class MainActivity : Activity() {
         content.addView(section("CENTRAL DE DIAGNÓSTICO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
         val diagnostics = card(surface)
         readButton = makeButton("⌕   Ler códigos de falha (DTC)", true).apply { isEnabled = BuildConfig.DEMO_MODE; setOnClickListener { readFaultCodes() } }
-        liveButton = makeButton("◉   Parâmetros em tempo real", false).apply { isEnabled = BuildConfig.DEMO_MODE; setOnClickListener { readLiveData() } }
+        liveButton = makeButton("◉   Iniciar monitoramento", false).apply { isEnabled = BuildConfig.DEMO_MODE; setOnClickListener { toggleLiveMonitoring() } }
         clearButton = makeButton("⌫   Apagar códigos de falha", false).apply {
             isEnabled = BuildConfig.DEMO_MODE
             setOnClickListener {
@@ -610,6 +623,7 @@ class MainActivity : Activity() {
                     connectButton.setOnClickListener { disconnect() }
                     readButton.isEnabled = true
                     liveButton.isEnabled = true
+                    liveButton.text = "◉   Iniciar monitoramento"
                     clearButton.isEnabled = true
                     append("Conexão estabelecida. Protocolo automático iniciado. " +
                         if (supportedPids.isEmpty()) "A ECU não informou os PIDs suportados; as leituras serão tentadas individualmente."
@@ -629,6 +643,7 @@ class MainActivity : Activity() {
         executor.execute {
             closeConnection()
             runOnUiThread {
+                stopLiveMonitoring()
                 showStatus("Desconectado", false)
                 connectButton.text = "Conectar ao OBD2"
                 connectButton.isEnabled = true
@@ -692,7 +707,26 @@ class MainActivity : Activity() {
     private fun decodeDtc(raw: String): List<String> =
         Elm327Protocol.decodeDtcs(raw, 3).map { "${it.code} — ${it.description}" }
 
-    private fun readLiveData() {
+    private fun toggleLiveMonitoring() {
+        if (monitoringActive) {
+            stopLiveMonitoring()
+            append("Monitoramento ao vivo pausado.")
+        } else {
+            monitoringActive = true
+            liveButton.text = "Ⅱ   Parar monitoramento"
+            append("Monitoramento iniciado. Os parâmetros serão atualizados automaticamente.")
+            mainHandler.removeCallbacks(monitorTask)
+            mainHandler.post(monitorTask)
+        }
+    }
+
+    private fun stopLiveMonitoring() {
+        monitoringActive = false
+        mainHandler.removeCallbacks(monitorTask)
+        if (::liveButton.isInitialized) liveButton.text = "◉   Iniciar monitoramento"
+    }
+
+    private fun readLiveData(logResult: Boolean = true) {
         if (BuildConfig.DEMO_MODE) {
             val rpm = listOf(760, 785, 820, 910, 1450, 2200).random()
             val coolant = listOf(88, 91, 94, 96).random()
@@ -710,7 +744,7 @@ class MainActivity : Activity() {
             setMetric("Tensão ECU", voltage)
             setMetric("Carga", "$load%")
             setMetric("MAP", "$map")
-            append("""SIMULAÇÃO • DADOS DO MOTOR
+            if (logResult) append("""SIMULAÇÃO • DADOS DO MOTOR
 RPM: $rpm rpm
 Temperatura do arrefecimento: $coolant °C
 Temperatura do ar admitido: $intake °C
@@ -727,6 +761,7 @@ Tensão do adaptador: $voltage
 DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO.""")
             return
         }
+        if (!liveReadInProgress.compareAndSet(false, true)) return
         executor.execute {
             try {
                 fun readPid(pid: Int): String =
@@ -735,16 +770,16 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
                 val rpm = readPid(0x0C)
                 val coolant = readPid(0x05)
                 val speed = readPid(0x0D)
-                val voltage = runCatching { command("ATRV") }.getOrDefault("sem resposta")
+                val voltage = if (logResult) runCatching { command("ATRV") }.getOrDefault("sem resposta") else ""
                 val load = readPid(0x04)
                 val map = readPid(0x0B)
-                val intake = readPid(0x0F)
-                val throttle = readPid(0x11)
-                val shortTrim = readPid(0x06)
-                val longTrim = readPid(0x07)
-                val timing = readPid(0x0E)
+                val intake = if (logResult) readPid(0x0F) else ""
+                val throttle = if (logResult) readPid(0x11) else ""
+                val shortTrim = if (logResult) readPid(0x06) else ""
+                val longTrim = if (logResult) readPid(0x07) else ""
+                val timing = if (logResult) readPid(0x0E) else ""
                 val moduleVoltage = readPid(0x42)
-                val readiness = readPid(0x01)
+                val readiness = if (logResult) readPid(0x01) else ""
                 runOnUiThread {
                     setMetric("RPM", decodeRpm(rpm))
                     setMetric("Temperatura", decodeCoolant(coolant))
@@ -753,7 +788,7 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
                     setMetric("Carga", decodePercent(load, "4104"))
                     setMetric("MAP", decodeMap(map))
                 }
-                val report = buildString {
+                val report = if (logResult) buildString {
                     append("DADOS DO MOTOR • OBD-II\n")
                     append("RPM: ${decodeRpm(rpm)}\n")
                     append("Temperatura do arrefecimento: ${decodeCoolant(coolant)}\n")
@@ -769,10 +804,12 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
                     append("Tensão do adaptador: $voltage\n")
                     append("Readiness / monitores de emissões: ${decodeReadiness(readiness)}\n\n")
                     append("PIDs dependem do suporte da ECU; ausência de resposta não confirma defeito.")
-                }
-                runOnUiThread { append(report) }
+                } else null
+                if (report != null) runOnUiThread { append(report) }
             } catch (e: Exception) {
-                runOnUiThread { append("Falha na leitura de parâmetros: ${e.message}") }
+                if (logResult) runOnUiThread { append("Falha na leitura de parâmetros: ${e.message}") }
+            } finally {
+                liveReadInProgress.set(false)
             }
         }
     }
@@ -859,6 +896,7 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
     }
 
     override fun onDestroy() {
+        stopLiveMonitoring()
         closeConnection()
         executor.shutdownNow()
         super.onDestroy()
