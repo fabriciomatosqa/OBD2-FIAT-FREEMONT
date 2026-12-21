@@ -70,7 +70,8 @@ jobs:
           TAG="android-v${APP_VERSION}"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $TAG already exists. Increment versionCode and versionName before publishing another APK."
-            exit 1
+            echo "This version was already published; keeping the existing immutable release."
+            exit 0
           fi
           gh release create "$TAG" \
             dist/aurora-obd2-real.apk dist/aurora-obd2-demo.apk \
