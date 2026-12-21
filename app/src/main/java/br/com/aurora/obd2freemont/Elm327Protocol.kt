@@ -79,7 +79,7 @@ internal object Elm327Protocol {
                 val second = (first ushr 4) and 0x3
                 val third = first and 0xF
                 val code = "${family}${second}${third.toString(16).uppercase()}${secondByte.toString(16).uppercase().padStart(2, '0')}"
-                result[code] = Dtc(code, descriptions[code] ?: "Descrição específica não cadastrada; consulte a documentação do fabricante.")
+                result[code] = Dtc(code, descriptions[code] ?: VehicleFaultDatabase.find(code)?.title ?: "Descrição específica não cadastrada; consulte a documentação do fabricante.")
             }
         }
         return result.values.toList()
