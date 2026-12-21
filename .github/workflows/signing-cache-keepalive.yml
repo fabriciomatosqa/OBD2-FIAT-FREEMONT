@@ -1,0 +1,27 @@
+name: Keep Aurora signing cache alive
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keep-signing-key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore persistent Aurora signing key
+        uses: actions/cache/restore@v4
+        with:
+          path: .signing/aurora-obd2.keystore
+          key: aurora-obd2-signing-v1
+      - name: Verify signing key still exists
+        run: |
+          if [ ! -s .signing/aurora-obd2.keystore ] || [ ! -f .aurora-signing-initialized ]; then
+            echo "::error::A chave permanente Aurora não está disponível. Nenhuma chave substituta será criada."
+            exit 1
+          fi
+          keytool -list -keystore .signing/aurora-obd2.keystore -storepass android -alias androiddebugkey
