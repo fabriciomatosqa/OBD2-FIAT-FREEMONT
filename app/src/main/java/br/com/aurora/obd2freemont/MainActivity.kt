@@ -122,14 +122,19 @@ class MainActivity : Activity() {
             addView(TextView(this@MainActivity).apply { text = "DIAGNÓSTICO INTELIGENTE DO VEÍCULO"; textSize = 10f; letterSpacing = .08f; setTextColor(muted) })
             val vehiclePhoto = ImageView(this@MainActivity).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
+                imageAlpha = 132
+                colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
+                    setSaturation(0.38f)
+                    postConcat(android.graphics.ColorMatrix().apply { setScale(0.82f, 0.94f, 1.12f, 1f) })
+                })
                 background = rounded(Color.rgb(12, 20, 35), 16, Color.rgb(53, 91, 125), 1)
                 clipToOutline = true
                 contentDescription = "Fiat Freemont"
             }
-            addView(vehiclePhoto, LinearLayout.LayoutParams(-1, dp(170)).apply { topMargin = dp(14) })
+            addView(vehiclePhoto, LinearLayout.LayoutParams(-1, dp(205)).apply { topMargin = dp(14) })
             addView(TextView(this@MainActivity).apply {
-                text = "Foto: Fiat Freemont • Wikimedia Commons / Overlaet • CC BY-SA 3.0"
-                textSize = 9f; setTextColor(muted); setPadding(0, dp(5), 0, 0)
+                text = "IMAGEM ILUSTRATIVA • FREEMONT"
+                textSize = 8f; letterSpacing = .08f; setTextColor(muted); setPadding(0, dp(5), 0, 0)
             })
             addView(TextView(this@MainActivity).apply { text = "MOTOR  •  OBD-II                                      v${BuildConfig.VERSION_NAME}"; textSize = 10f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(185, 208, 232)); setPadding(0, dp(18), 0, 0) })
         }
