@@ -517,8 +517,12 @@ class MainActivity : Activity() {
         val prefixes = listOf("P", "C", "B", "U")
         var index = 0
         while (index + 1 < bytes.size) {
-            val value = bytes[index].toIntOrNull(16) ?: run { index += 2; continue }
-            val secondByte = bytes[index + 1].toIntOrNull(16) ?: run { index += 2; continue }
+            val value = bytes[index].toIntOrNull(16)
+            val secondByte = bytes[index + 1].toIntOrNull(16)
+            if (value == null || secondByte == null) {
+                index += 2
+                continue
+            }
             if (value != 0 || secondByte != 0) {
                 val first = value shr 6
                 val second = value shr 4 and 0x3
