@@ -49,6 +49,38 @@ jobs:
           cp app/build/outputs/apk/demo/debug/app-demo-debug.apk dist/aurora-obd2-demo.apk
           echo "APP_VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)" >> "$GITHUB_ENV"
 
+      - name: Generate secure update manifests
+        run: |
+          echo "APP_VERSION_CODE=$(sed -n 's/.*versionCode = \\([0-9]*\\).*/\\1/p' app/build.gradle.kts | head -1)" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import hashlib, json, os
+          version = os.environ["APP_VERSION"]
+          version_code = int(os.environ["APP_VERSION_CODE"])
+          tag = f"android-v{version}"
+          repo = os.environ["GITHUB_REPOSITORY"]
+          editions = {
+              "real": ("aurora-obd2-real.apk", "br.com.aurora.obd2freemont"),
+              "demo": ("aurora-obd2-demo.apk", "br.com.aurora.obd2freemont.demo"),
+          }
+          for edition, (apk_name, package_name) in editions.items():
+              path = f"dist/{apk_name}"
+              with open(path, "rb") as apk:
+                  digest = hashlib.sha256(apk.read()).hexdigest()
+              manifest = {
+                  "schemaVersion": 1,
+                  "versionCode": version_code,
+                  "versionName": version,
+                  "packageName": package_name,
+                  "minSdk": 23,
+                  "apkUrl": f"https://github.com/{repo}/releases/download/{tag}/{apk_name}",
+                  "size": os.path.getsize(path),
+                  "sha256": digest,
+                  "notes": "Atualização Aurora OBD2."
+              }
+              with open(f"dist/aurora-obd2-{edition}-update.json", "w", encoding="utf-8") as f:
+                  json.dump(manifest, f, ensure_ascii=False, separators=(",", ":"))
+          PY
+
       - name: Upload REAL APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -75,7 +107,8 @@ jobs:
           fi
           gh release create "$TAG" \
             dist/aurora-obd2-real.apk dist/aurora-obd2-demo.apk \
+            dist/aurora-obd2-real-update.json dist/aurora-obd2-demo-update.json \
             --repo "$GITHUB_REPOSITORY" \
             --title "Aurora OBD2 ${APP_VERSION}" \
-            --notes "Atualização oficial Aurora OBD2. Inclui as edições REAL e DEMO." \
+            --notes "Atualização oficial Aurora OBD2. APKs REAL e DEMO com manifestos SHA-256." \
             --latest
