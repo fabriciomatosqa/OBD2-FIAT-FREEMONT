@@ -17,8 +17,8 @@ android {
         applicationId = "br.com.aurora.obd2freemont"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.0.3"
+        versionCode = 4
+        versionName = "0.0.4"
     }
 
     signingConfigs {
@@ -33,6 +33,21 @@ android {
                 keyAlias = System.getenv("AURORA_KEY_ALIAS")
                 keyPassword = System.getenv("AURORA_KEY_PASSWORD")
             }
+        }
+    }
+
+    flavorDimensions += "edition"
+    productFlavors {
+        create("real") {
+            dimension = "edition"
+            buildConfigField("boolean", "DEMO_MODE", "false")
+            versionNameSuffix = "-real"
+        }
+        create("demo") {
+            dimension = "edition"
+            applicationIdSuffix = ".demo"
+            buildConfigField("boolean", "DEMO_MODE", "true")
+            versionNameSuffix = "-demo"
         }
     }
 
