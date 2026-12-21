@@ -1,0 +1,93 @@
+package br.com.aurora.obd2freemont
+
+/** Pure OBD-II response parsing, independent from Android UI and Bluetooth. */
+internal object Elm327Protocol {
+    data class Dtc(val code: String, val description: String)
+
+    private val descriptions = mapOf(
+        "P0300" to "Falhas aleatórias de combustão detectadas",
+        "P0301" to "Falha de combustão no cilindro 1",
+        "P0302" to "Falha de combustão no cilindro 2",
+        "P0303" to "Falha de combustão no cilindro 3",
+        "P0304" to "Falha de combustão no cilindro 4",
+        "P0115" to "Circuito do sensor de temperatura do líquido de arrefecimento",
+        "P0116" to "Faixa/desempenho do sensor de temperatura do arrefecimento",
+        "P0117" to "Sinal baixo no circuito de temperatura do arrefecimento",
+        "P0118" to "Sinal alto no circuito de temperatura do arrefecimento",
+        "P0128" to "Temperatura do motor abaixo da regulagem esperada",
+        "P0171" to "Sistema muito pobre — banco 1",
+        "P0172" to "Sistema muito rico — banco 1",
+        "P0420" to "Eficiência do catalisador abaixo do limite — banco 1",
+        "P0442" to "Pequeno vazamento detectado no sistema EVAP",
+        "P0455" to "Grande vazamento detectado no sistema EVAP",
+        "P0500" to "Falha no circuito do sensor de velocidade do veículo",
+        "P0700" to "Solicitação de indicação de falha do sistema de transmissão"
+    )
+
+    /** Removes ELM status lines and common CAN headers, returning response bytes. */
+    fun responseBytes(raw: String): List<Int> {
+        val tokens = raw.uppercase()
+            .replace("SEARCHING...", " ")
+            .replace("BUS INIT: OK", " ")
+            .replace("STOPPED", " ")
+            .replace("NO DATA", " ")
+            .replace("UNABLE TO CONNECT", " ")
+            .replace("CAN ERROR", " ")
+            .split(Regex("[\\s\\r\\n]+"))
+            .map { it.trim().replace(Regex("[^0-9A-F]"), "") }
+            .filter { it.isNotEmpty() }
+        val result = mutableListOf<Int>()
+        for (token in tokens) {
+            val payload = when {
+                token.length >= 8 && token.startsWith("18") -> token.drop(6)
+                token.length >= 6 && token.startsWith("7") && token.take(3).matches(Regex("7E[89A-F]")) -> token.drop(3)
+                else -> token
+            }
+            payload.chunked(2).filter { it.length == 2 }.forEach { part ->
+                part.toIntOrNull(16)?.let(result::add)
+            }
+        }
+        return result
+    }
+
+    fun payload(raw: String, servicePid: String, count: Int): List<Int>? {
+        val marker = servicePid.uppercase().chunked(2).mapNotNull { it.toIntOrNull(16) }
+        val bytes = responseBytes(raw)
+        val start = bytes.indices.firstOrNull { i ->
+            i + marker.size <= bytes.size && marker.indices.all { j -> bytes[i + j] == marker[j] }
+        } ?: return null
+        val dataStart = start + marker.size
+        if (dataStart + count > bytes.size) return null
+        return bytes.subList(dataStart, dataStart + count)
+    }
+
+    fun decodeDtcs(raw: String, mode: Int): List<Dtc> {
+        val marker = when (mode) { 3 -> 0x43; 7 -> 0x47; 10 -> 0x4A; else -> return emptyList() }
+        val bytes = responseBytes(raw)
+        val start = bytes.indexOf(marker)
+        if (start < 0) return emptyList()
+        return bytes.drop(start + 1).chunked(2).mapNotNull { pair ->
+            if (pair.size != 2 || (pair[0] == 0 && pair[1] == 0)) return@mapNotNull null
+            val first = pair[0]
+            val family = listOf('P', 'C', 'B', 'U')[first ushr 6]
+            val second = (first ushr 4) and 0x3
+            val third = first and 0xF
+            val code = "${family}${second}${third.toString(16).uppercase()}${pair[1].toString(16).uppercase().padStart(2, '0')}"
+            Dtc(code, descriptions[code] ?: "Descrição específica não cadastrada; consulte a documentação do fabricante.")
+        }.distinctBy { it.code }
+    }
+
+    fun supportedPids(raw: String, basePid: Int): Set<Int> {
+        val bytes = payload(raw, "41%02X".format(basePid), 4) ?: return emptySet()
+        val result = linkedSetOf<Int>()
+        bytes.forEachIndexed { byteIndex, value ->
+            for (bit in 0..7) if ((value and (1 shl (7 - bit))) != 0) {
+                result += basePid + byteIndex * 8 + bit + 1
+            }
+        }
+        return result
+    }
+
+    fun isNoData(raw: String): Boolean = listOf("NO DATA", "UNABLE TO CONNECT", "CAN ERROR")
+        .any { raw.contains(it, true) }
+}
