@@ -63,6 +63,7 @@ Para publicar uma nova versão, incremente **versionCode** e **versionName** em 
 ## Arquitetura
 
 - `MainActivity.kt`: interface, fluxo de conexão e orquestração.
+- `Elm327BluetoothClient.kt`: transporte Bluetooth Classic SPP e execução serializada dos comandos ELM327.
 - `Elm327Protocol.kt`: parsing independente das respostas ELM327, PIDs e DTC.
 - `app/src/test`: testes de regressão para respostas OBD-II e identificação de códigos.
 - `.github/workflows/build-debug.yml`: testes, build REAL/DEMO, assinatura persistente e publicação.
