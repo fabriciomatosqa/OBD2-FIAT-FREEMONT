@@ -369,7 +369,7 @@ class MainActivity : Activity() {
                     setRequestProperty("User-Agent", "Aurora-OBD2-Android")
                 }
                 if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IllegalStateException("HTTP ${connection.responseCode}")
-                val apkFile = File(cacheDir, if (BuildConfig.DEMO_MODE) "aurora-obd2-demo-update.apk" else "aurora-obd2-real-update.apk")
+                val apkFile = File(getExternalFilesDir(null) ?: filesDir, if (BuildConfig.DEMO_MODE) "aurora-obd2-demo-update.apk" else "aurora-obd2-real-update.apk")
                 connection.inputStream.use { input ->
                     apkFile.outputStream().use { output ->
                         input.copyTo(output)
