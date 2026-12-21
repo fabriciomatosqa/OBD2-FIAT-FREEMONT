@@ -53,94 +53,134 @@ class MainActivity : Activity() {
     }
 
     private fun buildUi() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(22, 28, 22, 24)
-            setBackgroundColor(Color.rgb(10, 16, 28))
-        }
+        val bg = Color.rgb(7, 11, 24)
+        val surface = Color.rgb(17, 25, 44)
+        val cyan = Color.rgb(72, 220, 255)
+        val muted = Color.rgb(145, 163, 190)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         val scroll = ScrollView(this)
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
         scroll.addView(content)
 
-        content.addView(TextView(this).apply {
-            text = "AURORA OBD2"
-            textSize = 26f
-            setTextColor(Color.WHITE)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-        })
-        content.addView(TextView(this).apply {
-            text = "FIAT FREEMONT • PRIMEIRA VERSÃO"
-            textSize = 12f
-            setTextColor(Color.rgb(105, 190, 255))
-            setPadding(0, 4, 0, 22)
-        })
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(TextView(this).apply {
+            text = "A"; textSize = 25f; gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(27, 155, 198), 17, cyan, 2)
+        }, LinearLayout.LayoutParams(dp(52), dp(52)))
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+        brand.addView(TextView(this).apply { text = "AURORA"; textSize = 21f; letterSpacing = .16f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+        brand.addView(TextView(this).apply { text = "VEHICLE INTELLIGENCE"; textSize = 9f; letterSpacing = .18f; setTextColor(cyan) })
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply { text = "OBD / 01"; textSize = 10f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(muted) })
+        content.addView(header)
 
-        status = TextView(this).apply {
-            text = "● Desconectado"
-            textSize = 15f
-            setTextColor(Color.rgb(255, 190, 90))
-            setPadding(0, 8, 0, 16)
+        val hero = card(Color.rgb(22, 34, 59)).apply {
+            background = rounded(Color.rgb(22, 34, 59), 22, Color.rgb(47, 91, 128), 1)
+            addView(TextView(this@MainActivity).apply { text = "GARAGEM DIGITAL  •  AURORA OBD2"; textSize = 10f; letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(cyan) })
+            addView(TextView(this@MainActivity).apply { text = "Fiat Freemont"; textSize = 28f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); setPadding(0, dp(8), 0, dp(2)) })
+            addView(TextView(this@MainActivity).apply { text = "DIAGNÓSTICO INTELIGENTE DO VEÍCULO"; textSize = 10f; letterSpacing = .08f; setTextColor(muted) })
+            addView(TextView(this@MainActivity).apply { text = "MOTOR  •  OBD-II                                      v${BuildConfig.VERSION_NAME}"; textSize = 10f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(185, 208, 232)); setPadding(0, dp(18), 0, 0) })
         }
-        content.addView(status)
-        content.addView(section("ADAPTADOR BLUETOOTH"))
-        deviceSpinner = Spinner(this)
-        content.addView(deviceSpinner)
-        val refresh = makeButton("Atualizar dispositivos pareados")
-        refresh.setOnClickListener { loadPairedDevices() }
-        content.addView(refresh)
-        connectButton = makeButton("Conectar ao OBD2")
-        connectButton.setOnClickListener { connectSelected() }
-        content.addView(connectButton)
+        content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
 
-        content.addView(section("DIAGNÓSTICO"))
-        readButton = makeButton("Ler códigos de falha (DTC)")
-        readButton.isEnabled = false
-        readButton.setOnClickListener { readFaultCodes() }
-        content.addView(readButton)
-        liveButton = makeButton("Ler parâmetros do motor")
-        liveButton.isEnabled = false
-        liveButton.setOnClickListener { readLiveData() }
-        content.addView(liveButton)
-        clearButton = makeButton("Apagar códigos de falha")
-        clearButton.isEnabled = false
-        clearButton.setOnClickListener {
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Apagar códigos?")
-                .setMessage("O comando OBD de limpeza (04) pode apagar dados de diagnóstico e readiness. Só prossiga depois de salvar os códigos e corrigir a causa.")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Apagar") { _, _ -> runCommand("04", "Solicitando limpeza de DTC...") }
-                .show()
+        val connection = card(surface)
+        connection.addView(section("CONEXÃO OBD2", cyan))
+        status = TextView(this).apply { text = "●  Desconectado"; textSize = 14f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(255, 190, 95)); setPadding(0, dp(5), 0, dp(12)) }
+        connection.addView(status)
+        deviceSpinner = Spinner(this).apply { background = rounded(Color.rgb(10, 17, 33), 12, Color.rgb(47, 65, 94), 1) }
+        connection.addView(deviceSpinner, LinearLayout.LayoutParams(-1, dp(50)))
+        val refresh = makeButton("↻   Atualizar dispositivos", false).apply { setOnClickListener { loadPairedDevices() } }
+        connection.addView(refresh)
+        connectButton = makeButton("Conectar ao adaptador", true).apply { setOnClickListener { connectSelected() } }
+        connection.addView(connectButton)
+        content.addView(connection, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(17) })
+
+        content.addView(section("CENTRAL DE DIAGNÓSTICO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
+        val diagnostics = card(surface)
+        readButton = makeButton("⌕   Ler códigos de falha (DTC)", true).apply { isEnabled = false; setOnClickListener { readFaultCodes() } }
+        liveButton = makeButton("◉   Parâmetros em tempo real", false).apply { isEnabled = false; setOnClickListener { readLiveData() } }
+        clearButton = makeButton("⌫   Apagar códigos de falha", false).apply {
+            isEnabled = false
+            setOnClickListener {
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Apagar códigos?")
+                    .setMessage("O comando OBD de limpeza (04) pode apagar dados de diagnóstico e readiness. Salve os códigos antes de prosseguir.")
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Apagar") { _, _ -> runCommand("04", "Solicitando limpeza de DTC...") }
+                    .show()
+            }
         }
-        content.addView(clearButton)
+        diagnostics.addView(readButton); diagnostics.addView(liveButton); diagnostics.addView(clearButton)
+        content.addView(diagnostics)
 
-        content.addView(section("ATUALIZAÇÃO DO APLICATIVO"))
-        content.addView(TextView(this).apply {
-            text = "Versão instalada: ${BuildConfig.VERSION_NAME}. O Aurora consulta as versões publicadas no GitHub."
-            textSize = 13f
-            setTextColor(Color.rgb(190, 205, 225))
-            setPadding(0, 0, 0, 8)
-        })
-        updateButton = makeButton("Verificar atualizações")
-        updateButton.setOnClickListener { checkForUpdates(silent = false) }
-        content.addView(updateButton)
+        content.addView(section("MONITORAMENTO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
+        val monitor = card(Color.rgb(13, 20, 37))
+        monitor.addView(TextView(this).apply { text = "O QUE ESTA VERSÃO LÊ"; textSize = 10f; letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(cyan) })
+        listOf("RPM do motor", "Temperatura do líquido de arrefecimento", "Velocidade do veículo", "Tensão informada pelo adaptador").forEach { item ->
+            monitor.addView(TextView(this).apply { text = "•  $item"; textSize = 12f; setTextColor(Color.rgb(194, 207, 226)); setPadding(0, dp(6), 0, dp(3)) })
+        }
+        content.addView(monitor)
 
-        content.addView(section("RESULTADOS"))
+        content.addView(section("RESULTADOS E LOG", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
         outputText = TextView(this).apply {
-            text = "Conecte um adaptador OBD2 Bluetooth pareado para começar.\n\nEsta versão inicial lê o módulo de motor via OBD-II genérico. Não representa diagnóstico completo de ABS, câmbio ou carroceria."
-            textSize = 14f
-            setTextColor(Color.rgb(220, 228, 240))
-            setPadding(14, 16, 14, 16)
-            setBackgroundColor(Color.rgb(22, 31, 48))
+            text = "Tudo pronto para começar.\\n\\nPareie seu adaptador ELM327 nas configurações Bluetooth do Android e conecte por aqui. Os resultados aparecerão nesta área."
+            textSize = 13f; setTextColor(Color.rgb(211, 222, 239)); setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = rounded(Color.rgb(12, 19, 35), 16, Color.rgb(39, 55, 82), 1)
+            setLineSpacing(dp(3).toFloat(), 1f)
         }
         content.addView(outputText)
-        content.addView(TextView(this).apply {
-            text = "\nSegurança: use com o veículo parado. Não opere o celular dirigindo. Os resultados são informativos e precisam de confirmação técnica."
-            textSize = 12f
-            setTextColor(Color.rgb(155, 170, 190))
-        })
 
+        content.addView(section("APLICATIVO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
+        val updates = card(surface)
+        updates.addView(TextView(this).apply { text = "Aurora sempre evoluindo."; textSize = 16f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+        updates.addView(TextView(this).apply { text = "Versão instalada: ${BuildConfig.VERSION_NAME}. Consulte o GitHub para novas versões."; textSize = 12f; setTextColor(muted); setPadding(0, dp(5), 0, dp(10)) })
+        updateButton = makeButton("↻   Verificar atualizações", false).apply { setOnClickListener { checkForUpdates(silent = false) } }
+        updates.addView(updateButton)
+        content.addView(updates)
+
+        content.addView(TextView(this).apply {
+            text = "AURORA  •  TECNOLOGIA QUE APROXIMA VOCÊ DO SEU CARRO\\nUse somente com o veículo parado. Esta versão lê dados OBD-II genéricos do módulo do motor; não substitui diagnóstico profissional nem faz varredura completa de ABS, airbag ou câmbio."
+            textSize = 10f; gravity = Gravity.CENTER; setTextColor(Color.rgb(111, 130, 158)); setPadding(dp(8), dp(24), dp(8), dp(8)); setLineSpacing(dp(3).toFloat(), 1f)
+        })
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun rounded(color: Int, radius: Int, stroke: Int? = null, strokeWidth: Int = 1): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color); cornerRadius = dp(radius).toFloat()
+            if (stroke != null) setStroke(dp(strokeWidth), stroke)
+        }
+
+    private fun card(color: Int): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(15), dp(16), dp(15))
+        background = rounded(color, 18, Color.rgb(37, 52, 78), 1)
+    }
+
+    private fun section(label: String, tint: Int = Color.rgb(72, 220, 255)) = TextView(this).apply {
+        text = label; textSize = 10f; letterSpacing = .14f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(tint)
+        setPadding(0, dp(2), 0, dp(8))
+    }
+
+    private fun makeButton(label: String, primary: Boolean) = Button(this).apply {
+        text = label; isAllCaps = false; textSize = 13f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(if (primary) Color.rgb(5, 18, 31) else Color.rgb(225, 239, 255))
+        background = rounded(if (primary) Color.rgb(72, 220, 255) else Color.rgb(28, 42, 68), 13,
+            if (primary) Color.rgb(112, 235, 255) else Color.rgb(58, 83, 119), 1)
+        stateListAnimator = null; minHeight = dp(48)
+        layoutParams = LinearLayout.LayoutParams(-1, dp(50)).apply { setMargins(0, dp(5), 0, dp(5)) }
     }
 
 
