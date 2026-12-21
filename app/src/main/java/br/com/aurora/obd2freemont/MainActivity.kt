@@ -26,7 +26,6 @@ import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.security.MessageDigest
-import org.json.JSONObject
 
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
@@ -526,6 +525,10 @@ class MainActivity : Activity() {
         super.onResume()
         if (pendingInstallFile != null) installPendingUpdate()
     }
+
+    private fun hasBluetoothPermissions(): Boolean = Build.VERSION.SDK_INT < 31 ||
+        (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
+         checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED)
 
     private fun requestBluetoothPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= 31 && !hasBluetoothPermissions()) {
