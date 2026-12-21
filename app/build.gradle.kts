@@ -6,6 +6,10 @@ plugins {
 }
 
 android {
+    buildFeatures {
+        buildConfig = true
+    }
+
     namespace = "br.com.aurora.obd2freemont"
     compileSdk = 35
 
