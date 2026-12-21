@@ -50,7 +50,7 @@ Os artefatos de teste ficam disponíveis em GitHub Actions por 14 dias. O workfl
 - `aurora-obd2-demo.apk`
 - Manifestos de atualização específicos por edição, contendo versão, pacote, tamanho e SHA-256.
 
-A partir da versão 0.0.11, REAL e DEMO usam uma identidade de assinatura Aurora dedicada, criada uma única vez e armazenada no cache privado do GitHub Actions. Um workflow diário mantém o cache ativo para evitar expiração por inatividade. Se a chave desaparecer, a compilação falha: nenhuma chave substituta é gerada automaticamente. O cache não substitui um backup externo permanente, mas mantém as compilações seguintes usando a mesma identidade sem exigir cadastro manual de segredos. A migração da assinatura anterior pode exigir reinstalação única.
+A partir da versão 0.0.11, REAL e DEMO usam uma identidade de assinatura Aurora dedicada, criada uma única vez e armazenada no cache do GitHub Actions. Um workflow diário mantém o cache ativo para evitar expiração por inatividade. Se a chave desaparecer, a compilação falha: nenhuma chave substituta é gerada automaticamente. O cache não substitui um backup externo permanente, mas mantém as compilações seguintes usando a mesma identidade sem exigir cadastro manual de segredos. A migração da assinatura anterior pode exigir reinstalação única.
 
 ## Atualização pelo próprio app
 
