@@ -195,6 +195,15 @@ class MainActivity : Activity() {
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("User-Agent", "Aurora-OBD2-Android")
                 }
+                val responseCode = connection.responseCode
+                if (responseCode != HttpURLConnection.HTTP_OK) {
+                    val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    connection.disconnect()
+                    val reason = if (responseCode == HttpURLConnection.HTTP_NOT_FOUND)
+                        "Ainda não existe uma Release publicada no GitHub. A atualização automática só funciona depois da primeira versão assinada."
+                    else "GitHub respondeu HTTP $responseCode ${detail.take(180)}"
+                    throw IllegalStateException(reason)
+                }
                 val json = connection.inputStream.bufferedReader().use { it.readText() }
                 connection.disconnect()
                 val release = JSONObject(json)
@@ -208,7 +217,7 @@ class MainActivity : Activity() {
                     }
                 }
                 val latest = tag.split(".").mapNotNull { it.toIntOrNull() }
-                val current = BuildConfig.VERSION_NAME.split(".").mapNotNull { it.toIntOrNull() }
+                val current = BuildConfig.VERSION_NAME.substringBefore("-").split(".").mapNotNull { it.toIntOrNull() }
                 val newer = compareVersions(latest, current) > 0
                 runOnUiThread {
                     updateButton.isEnabled = true
@@ -287,24 +296,6 @@ class MainActivity : Activity() {
                 }
             }
         }
-    }
-
-    private fun section(label: String) = TextView(this).apply {
-        text = label
-        textSize = 12f
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
-        setTextColor(Color.rgb(105, 190, 255))
-        setPadding(0, 22, 0, 8)
-    }
-
-    private fun makeButton(label: String) = Button(this).apply {
-        text = label
-        isAllCaps = false
-        setTextColor(Color.WHITE)
-        setBackgroundColor(Color.rgb(34, 94, 150))
-        val p = LinearLayout.LayoutParams(-1, -2)
-        p.setMargins(0, 5, 0, 5)
-        layoutParams = p
     }
 
     private fun requestBluetoothPermissionIfNeeded() {
