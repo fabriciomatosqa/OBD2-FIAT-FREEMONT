@@ -243,9 +243,20 @@ class MainActivity : Activity() {
         val target = findPhotoView(window.decorView) ?: return
         Thread {
             try {
-                val imageUrl = URL("https://upload.wikimedia.org/wikipedia/commons/4/43/Fiat_Freemont_%28front_quarter%29.jpg")
-                val bitmap = imageUrl.openStream().use { BitmapFactory.decodeStream(it) }
-                runOnUiThread { target.setImageBitmap(bitmap) }
+                val connection = (URL("https://upload.wikimedia.org/wikipedia/commons/4/43/Fiat_Freemont_%28front_quarter%29.jpg").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 7000
+                    readTimeout = 7000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Aurora-OBD2-Android")
+                }
+                val bitmap = try {
+                    if (connection.responseCode != HttpURLConnection.HTTP_OK) null
+                    else connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                } finally { connection.disconnect() }
+                runOnUiThread {
+                    if (bitmap != null) target.setImageBitmap(bitmap)
+                    else target.setBackgroundColor(Color.rgb(18, 31, 51))
+                }
             } catch (_: Exception) {
                 runOnUiThread { target.setBackgroundColor(Color.rgb(18, 31, 51)) }
             }
