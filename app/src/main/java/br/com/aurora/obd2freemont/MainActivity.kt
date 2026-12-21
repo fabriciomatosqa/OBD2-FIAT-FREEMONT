@@ -130,7 +130,7 @@ class MainActivity : Activity() {
 
         content.addView(section("RESULTADOS E LOG", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
         outputText = TextView(this).apply {
-            text = "Tudo pronto para começar.\\n\\nPareie seu adaptador ELM327 nas configurações Bluetooth do Android e conecte por aqui. Os resultados aparecerão nesta área."
+            text = "Tudo pronto para começar.\n\nPareie seu adaptador ELM327 nas configurações Bluetooth do Android e conecte por aqui. Os resultados aparecerão nesta área."
             textSize = 13f; setTextColor(Color.rgb(211, 222, 239)); setPadding(dp(16), dp(16), dp(16), dp(16))
             background = rounded(Color.rgb(12, 19, 35), 16, Color.rgb(39, 55, 82), 1)
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -146,7 +146,7 @@ class MainActivity : Activity() {
         content.addView(updates)
 
         content.addView(TextView(this).apply {
-            text = "AURORA  •  TECNOLOGIA QUE APROXIMA VOCÊ DO SEU CARRO\\nUse somente com o veículo parado. Esta versão lê dados OBD-II genéricos do módulo do motor; não substitui diagnóstico profissional nem faz varredura completa de ABS, airbag ou câmbio."
+            text = "AURORA  •  TECNOLOGIA QUE APROXIMA VOCÊ DO SEU CARRO\nUse somente com o veículo parado. Esta versão lê dados OBD-II genéricos do módulo do motor; não substitui diagnóstico profissional nem faz varredura completa de ABS, airbag ou câmbio."
             textSize = 10f; gravity = Gravity.CENTER; setTextColor(Color.rgb(111, 130, 158)); setPadding(dp(8), dp(24), dp(8), dp(8)); setLineSpacing(dp(3).toFloat(), 1f)
         })
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
