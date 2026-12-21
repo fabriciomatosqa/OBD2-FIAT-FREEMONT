@@ -15,6 +15,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -32,7 +33,8 @@ class MainActivity : Activity() {
     private var input: InputStream? = null
     private var output: OutputStream? = null
     private lateinit var status: TextView
-    private lateinit var outputText: TextView
+    private lateinit var logEntries: LinearLayout
+    private lateinit var logScroll: ScrollView
     private lateinit var deviceSpinner: Spinner
     private lateinit var connectButton: Button
     private lateinit var readButton: Button
@@ -47,6 +49,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.rgb(10, 16, 28)
         window.navigationBarColor = Color.rgb(10, 16, 28)
         buildUi()
+        loadVehiclePhoto()
         requestBluetoothPermissionIfNeeded()
         loadPairedDevices()
         checkForUpdates(silent = true)
@@ -78,6 +81,12 @@ class MainActivity : Activity() {
         brand.addView(TextView(this).apply { text = "AURORA"; textSize = 21f; letterSpacing = .16f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
         brand.addView(TextView(this).apply { text = "VEHICLE INTELLIGENCE"; textSize = 9f; letterSpacing = .18f; setTextColor(cyan) })
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
+            text = "FIAT"; textSize = 13f; letterSpacing = .08f
+            gravity = Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(177, 24, 35), 24, Color.rgb(220, 220, 220), 2)
+        }, LinearLayout.LayoutParams(dp(58), dp(42)).apply { rightMargin = dp(9) })
         header.addView(TextView(this).apply { text = "OBD / 01"; textSize = 10f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(muted) })
         content.addView(header)
 
@@ -86,9 +95,47 @@ class MainActivity : Activity() {
             addView(TextView(this@MainActivity).apply { text = "GARAGEM DIGITAL  •  AURORA OBD2"; textSize = 10f; letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(cyan) })
             addView(TextView(this@MainActivity).apply { text = "Fiat Freemont"; textSize = 28f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); setPadding(0, dp(8), 0, dp(2)) })
             addView(TextView(this@MainActivity).apply { text = "DIAGNÓSTICO INTELIGENTE DO VEÍCULO"; textSize = 10f; letterSpacing = .08f; setTextColor(muted) })
+            val vehiclePhoto = ImageView(this@MainActivity).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = rounded(Color.rgb(12, 20, 35), 16, Color.rgb(53, 91, 125), 1)
+                clipToOutline = true
+                contentDescription = "Fiat Freemont"
+            }
+            addView(vehiclePhoto, LinearLayout.LayoutParams(-1, dp(170)).apply { topMargin = dp(14) })
+            addView(TextView(this@MainActivity).apply {
+                text = "Foto: Fiat Freemont • Wikimedia Commons / Overlaet • CC BY-SA 3.0"
+                textSize = 9f; setTextColor(muted); setPadding(0, dp(5), 0, 0)
+            })
             addView(TextView(this@MainActivity).apply { text = "MOTOR  •  OBD-II                                      v${BuildConfig.VERSION_NAME}"; textSize = 10f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(185, 208, 232)); setPadding(0, dp(18), 0, 0) })
         }
         content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
+
+        content.addView(section("FICHA DO VEÍCULO", cyan).apply { setPadding(0, dp(23), 0, dp(10)) })
+        val vehicleInfo = card(surface)
+        vehicleInfo.addView(TextView(this).apply {
+            text = "FREEMONT BRASIL • LINHA 2012"
+            textSize = 10f; letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(cyan)
+        })
+        listOf(
+            "Motor 2.4 16V gasolina • 4 cilindros • 2.360 cm³",
+            "Potência: 172 cv a 6.000 rpm • Torque: 22,4 kgfm a 4.500 rpm",
+            "Câmbio automático de 4 marchas • tração dianteira",
+            "Comando DOHC com duplo VVT • corrente de distribuição",
+            "Suspensão dianteira McPherson • traseira independente multilink",
+            "Freios a disco nas quatro rodas • ABS",
+            "Comprimento 4.888 mm • entre-eixos 2.890 mm",
+            "Tanque: aproximadamente 77,6 L • pneus variam por versão"
+        ).forEach { item ->
+            vehicleInfo.addView(TextView(this).apply {
+                text = "•  $item"; textSize = 12f; setTextColor(Color.rgb(194, 207, 226))
+                setPadding(0, dp(6), 0, dp(3))
+            })
+        }
+        vehicleInfo.addView(TextView(this).apply {
+            text = "Os dados podem variar entre Emotion e Precision. Confirme versão e VIN antes de usar especificações de manutenção."
+            textSize = 10f; setTextColor(muted); setPadding(0, dp(10), 0, 0)
+        })
+        content.addView(vehicleInfo)
 
         val connection = card(surface)
         connection.addView(section("CONEXÃO OBD2", cyan))
@@ -129,13 +176,19 @@ class MainActivity : Activity() {
         content.addView(monitor)
 
         content.addView(section("RESULTADOS E LOG", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
-        outputText = TextView(this).apply {
-            text = "Tudo pronto para começar.\n\nPareie seu adaptador ELM327 nas configurações Bluetooth do Android e conecte por aqui. Os resultados aparecerão nesta área."
-            textSize = 13f; setTextColor(Color.rgb(211, 222, 239)); setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = rounded(Color.rgb(12, 19, 35), 16, Color.rgb(39, 55, 82), 1)
-            setLineSpacing(dp(3).toFloat(), 1f)
+        logEntries = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
         }
-        content.addView(outputText)
+        logScroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            scrollBarStyle = View.SCROLLBARS_INSIDE_INSET
+            background = rounded(Color.rgb(12, 19, 35), 16, Color.rgb(39, 55, 82), 1)
+            addView(logEntries)
+        }
+        content.addView(logScroll, LinearLayout.LayoutParams(-1, dp(174)))
+        append("Tudo pronto para começar. Pareie seu adaptador ELM327 nas configurações Bluetooth do Android e conecte por aqui.")
 
         content.addView(section("APLICATIVO", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
         val updates = card(surface)
@@ -151,6 +204,27 @@ class MainActivity : Activity() {
         })
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    private fun loadVehiclePhoto() {
+        val target = findPhotoView(window.decorView) ?: return
+        Thread {
+            try {
+                val imageUrl = URL("https://upload.wikimedia.org/wikipedia/commons/4/43/Fiat_Freemont_%28front_quarter%29.jpg")
+                val bitmap = imageUrl.openStream().use { BitmapFactory.decodeStream(it) }
+                runOnUiThread { target.setImageBitmap(bitmap) }
+            } catch (_: Exception) {
+                runOnUiThread { target.setBackgroundColor(Color.rgb(18, 31, 51)) }
+            }
+        }.start()
+    }
+
+    private fun findPhotoView(view: View): ImageView? {
+        if (view is ImageView && view.contentDescription == "Fiat Freemont") return view
+        if (view is android.view.ViewGroup) {
+            for (i in 0 until view.childCount) findPhotoView(view.getChildAt(i))?.let { return it }
+        }
+        return null
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -495,13 +569,56 @@ class MainActivity : Activity() {
         return "${b[0]} km/h"
     }
 
+    private fun decodeTemperature(raw: String, marker: String): String {
+        val b = payload(raw, marker, 1) ?: return "sem resposta"
+        return "${b[0] - 40} °C"
+    }
+
+    private fun decodePercent(raw: String, marker: String): String {
+        val b = payload(raw, marker, 1) ?: return "sem resposta"
+        return "%.1f%%".format(b[0] * 100.0 / 255.0)
+    }
+
+    private fun decodeMap(raw: String): String {
+        val b = payload(raw, "410B", 1) ?: return "sem resposta"
+        return "${b[0]} kPa"
+    }
+
+    private fun decodeFuelTrim(raw: String, marker: String): String {
+        val b = payload(raw, marker, 1) ?: return "sem resposta"
+        return "%.1f%%".format((b[0] - 128) * 100.0 / 128.0)
+    }
+
+    private fun decodeTiming(raw: String): String {
+        val b = payload(raw, "410E", 1) ?: return "sem resposta"
+        return "%.1f°".format(b[0] / 2.0 - 64.0)
+    }
+
+    private fun decodeModuleVoltage(raw: String): String {
+        val b = payload(raw, "4142", 2) ?: return "sem resposta"
+        return "%.2f V".format((b[0] * 256 + b[1]) / 1000.0)
+    }
+
     private fun showStatus(message: String, connected: Boolean) {
         status.text = (if (connected) "● " else "● ") + message
         status.setTextColor(if (connected) Color.rgb(100, 220, 150) else Color.rgb(255, 190, 90))
     }
 
     private fun append(message: String) {
-        outputText.text = message + "\n\n────────────────────\n" + outputText.text
+        if (!::logEntries.isInitialized) return
+        val entry = TextView(this).apply {
+            text = message
+            textSize = 12f
+            setTextColor(Color.rgb(211, 222, 239))
+            setPadding(dp(8), dp(9), dp(8), dp(9))
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }
+        logEntries.addView(entry, 0)
+        if (logEntries.childCount > 1) {
+            logEntries.addView(View(this).apply { setBackgroundColor(Color.rgb(39, 55, 82)) },
+                1, LinearLayout.LayoutParams(-1, dp(1)))
+        }
+        logScroll.post { logScroll.scrollTo(0, 0) }
     }
 
     override fun onDestroy() {
