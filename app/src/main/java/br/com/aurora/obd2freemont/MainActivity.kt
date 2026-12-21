@@ -359,9 +359,18 @@ class MainActivity : Activity() {
                 if (manifest.optInt("schemaVersion") != 1 || manifest.optString("versionName") != version ||
                     versionCode <= BuildConfig.VERSION_CODE || packageName != BuildConfig.APPLICATION_ID ||
                     apkUrl != expectedApkUrl || size !in 1..(512L * 1024 * 1024) ||
-                    !Regex("[0-9a-f]{64}").matches(sha256) || manifest.optInt("minSdk", 99) > Build.VERSION.SDK_INT) {
-                    throw IllegalStateException("Manifesto inválido, incompatível ou sem versão mais recente.")
+                    !Regex("[0-9a-f]{64}").matches(sha256)) {
+                    throw IllegalStateException("Manifesto de atualização inválido.")
                 }
+                if (versionCode <= BuildConfig.VERSION_CODE) {
+                    runOnUiThread {
+                        updateButton.isEnabled = true
+                        if (!silent) append("Aurora OBD2 já está atualizado (versão ${BuildConfig.VERSION_NAME}).")
+                    }
+                    return@execute
+                }
+                if (manifest.optInt("minSdk", 99) > Build.VERSION.SDK_INT)
+                    throw IllegalStateException("Esta atualização exige uma versão mais recente do Android.")
                 runOnUiThread {
                     updateButton.isEnabled = true
                     android.app.AlertDialog.Builder(this)
