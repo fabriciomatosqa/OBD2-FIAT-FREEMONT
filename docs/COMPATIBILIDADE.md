@@ -35,3 +35,9 @@ Não enviar comandos específicos não documentados. Não executar programação
 ## Referências
 - Documentação oficial de serviço Stellantis/wiTECH e manuais específicos por ano e mercado.
 - Testes em veículos reais e documentação de compatibilidade do fabricante da interface.
+
+## Desenvolvimento 0.0.10 (não validado em veículo)
+- Relatório local das leituras genéricas 03, 07 e 0A, com distinção de resposta ausente e resposta reconhecida.
+- Histórico local e exigência de relatório salvo antes da limpeza genérica.
+- Não há implementação de varredura específica por módulo ou por ano nesta versão. A limpeza 04 continua sendo genérica, não por módulo.
+- Próxima etapa: obter documentação de serviço por variante, interface compatível e validar leitura/limpeza em veículos reais. Não enviar comandos proprietários sem documentação.
