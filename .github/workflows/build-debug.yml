@@ -22,27 +22,53 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Load the permanent Aurora signing identity from one protected GitHub Actions secret.
-      - name: Restore permanent Android signing identity
-        env:
-          AURORA_SIGNING_BUNDLE_BASE64: ${{ secrets.AURORA_SIGNING_BUNDLE_BASE64 }}
+      # First run creates one dedicated key; later builds must restore that exact key.
+      # The private keystore is stored only in the repository-scoped Actions cache.
+      - name: Restore persistent Aurora signing key
+        uses: actions/cache/restore@v4
+        with:
+          path: .signing/aurora-obd2.keystore
+          key: aurora-obd2-signing-v1
+
+      - name: Bootstrap signing key once or fail closed
         run: |
-          if [ -z "$AURORA_SIGNING_BUNDLE_BASE64" ]; then
-            echo "::error::Configure o segredo AURORA_SIGNING_BUNDLE_BASE64 nas configurações do repositório."
-            exit 1
+          mkdir -p .signing
+          if [ ! -s .signing/aurora-obd2.keystore ]; then
+            if [ -f .aurora-signing-initialized ]; then
+              echo "::error::A chave Aurora já foi inicializada, mas o cache não está disponível. Não será gerada outra chave para evitar quebrar as atualizações."
+              exit 1
+            fi
+            keytool -genkeypair -v \
+              -keystore .signing/aurora-obd2.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Aurora OBD2, OU=Aurora, O=Fabricio Matos, L=Divinopolis, ST=MG, C=BR"
+            echo "AURORA_SIGNING_BOOTSTRAPPED=true" >> "$GITHUB_ENV"
+          else
+            echo "AURORA_SIGNING_BOOTSTRAPPED=false" >> "$GITHUB_ENV"
           fi
-          SIGNING_DIR="$RUNNER_TEMP/aurora-signing"
-          mkdir -p "$SIGNING_DIR"
-          printf '%s' "$AURORA_SIGNING_BUNDLE_BASE64" | base64 --decode > "$SIGNING_DIR/bundle.zip"
-          unzip -oq "$SIGNING_DIR/bundle.zip" -d "$SIGNING_DIR"
-          set -a
-          . "$SIGNING_DIR/signing.properties"
-          set +a
-          echo "AURORA_SIGNING_KEYSTORE=$SIGNING_DIR/aurora-obd2-release.jks" >> "$GITHUB_ENV"
-          echo "AURORA_SIGNING_STORE_PASSWORD=$AURORA_SIGNING_STORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "AURORA_SIGNING_KEY_ALIAS=$AURORA_SIGNING_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "AURORA_SIGNING_KEY_PASSWORD=$AURORA_SIGNING_KEY_PASSWORD" >> "$GITHUB_ENV"
-          keytool -list -keystore "$SIGNING_DIR/aurora-obd2-release.jks" -storepass "$AURORA_SIGNING_STORE_PASSWORD" -alias "$AURORA_SIGNING_KEY_ALIAS"
+          keytool -list -keystore .signing/aurora-obd2.keystore -storepass android -alias androiddebugkey
+          echo "AURORA_SIGNING_STORE_PASSWORD=android" >> "$GITHUB_ENV"
+          echo "AURORA_SIGNING_KEY_ALIAS=androiddebugkey" >> "$GITHUB_ENV"
+          echo "AURORA_SIGNING_KEY_PASSWORD=android" >> "$GITHUB_ENV"
+
+      - name: Save persistent Aurora signing key
+        uses: actions/cache/save@v4
+        with:
+          path: .signing/aurora-obd2.keystore
+          key: aurora-obd2-signing-v1
+
+      - name: Mark signing identity initialized
+        if: env.AURORA_SIGNING_BOOTSTRAPPED == 'true'
+        run: |
+          touch .aurora-signing-initialized
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .aurora-signing-initialized
+          git commit -m "Initialize Aurora Android signing identity [skip ci]"
+          git push
 
       - uses: gradle/actions/setup-gradle@v4
         with:
