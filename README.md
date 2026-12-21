@@ -50,7 +50,7 @@ Os artefatos de teste ficam disponíveis em GitHub Actions por 14 dias. O workfl
 - `aurora-obd2-demo.apk`
 - Manifestos de atualização específicos por edição, contendo versão, pacote, tamanho e SHA-256.
 
-A assinatura debug é preservada pelo cache do GitHub Actions. Se o cache de assinatura for perdido ou expirar, uma nova chave será gerada e o Android não aceitará atualização por cima da instalação antiga. Nesse cenário, será necessária reinstalação. Para distribuição de produção duradoura, o keystore deve ser mantido em backup seguro e fora do cache temporário.
+A assinatura usada nas versões 0.0.10 e posteriores é preservada pelo cache do GitHub Actions. O workflow exige a recuperação exata dessa chave antes de compilar: se o cache não for encontrado, a publicação é bloqueada e nenhuma chave substituta é criada. Isso evita distribuir uma atualização incompatível. O cache ainda é um mecanismo temporário; para distribuição de longo prazo, mantenha um backup seguro do keystore original e migre-o para um armazenamento persistente protegido.
 
 ## Atualização pelo próprio app
 
