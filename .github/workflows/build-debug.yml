@@ -24,10 +24,24 @@ jobs:
 
       # Persist the Android debug certificate between builds, like the Aurora IPTV workflow.
       - name: Restore persistent Android signing key
+        id: signing-key
         uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
           key: aurora-obd2-debug-signing-v1
+
+      # Never allow Gradle to silently create a replacement debug certificate.
+      # A cache miss must stop publication rather than break future in-app updates.
+      - name: Require the existing signing key
+        if: steps.signing-key.outputs.cache-hit != 'true'
+        run: |
+          echo "::error::A chave de assinatura Aurora não foi recuperada. Build bloqueado para preservar a compatibilidade de atualização."
+          exit 1
+
+      - name: Verify signing key
+        run: |
+          test -s "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -35,12 +49,6 @@ jobs:
 
       - name: Build REAL and DEMO APKs
         run: gradle --no-daemon testRealDebugUnitTest testDemoDebugUnitTest assembleRealDebug assembleDemoDebug
-
-      - name: Save persistent Android signing key
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: aurora-obd2-debug-signing-v1
 
       - name: Prepare APK files
         run: |
