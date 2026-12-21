@@ -208,12 +208,9 @@ class MainActivity : Activity() {
             row.addView(metricTile(second.first, second.second), LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
             telemetry.addView(row)
         }
-        metricRow("RPM", "—" to "Motor")
-        metricRow("Temperatura", "—" to "Arrefecimento")
-        metricRow("Velocidade", "—" to "km/h")
-        metricRow("Tensão ECU", "—" to "Volts")
-        metricRow("Carga", "—" to "Motor")
-        metricRow("MAP", "—" to "kPa")
+        metricRow("RPM" to "Motor", "Temperatura" to "Arrefecimento")
+        metricRow("Velocidade" to "km/h", "Tensão ECU" to "Volts")
+        metricRow("Carga" to "Motor", "MAP" to "kPa")
         content.addView(telemetry)
 
         content.addView(section("RESULTADOS E LOG", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
