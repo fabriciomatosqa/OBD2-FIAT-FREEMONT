@@ -798,46 +798,49 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
     private fun payload(raw: String, marker: String, count: Int): List<Int>? =
         Elm327Protocol.payload(raw, marker, count)
 
+    private fun unavailable(raw: String): String =
+        if (raw.contains("PID não suportado", true)) "não suportado pela ECU" else "sem resposta"
+
     private fun decodeRpm(raw: String): String {
-        val b = payload(raw, "410C", 2) ?: return "sem resposta"
+        val b = payload(raw, "410C", 2) ?: return unavailable(raw)
         return "%.0f rpm".format((b[0] * 256 + b[1]) / 4.0)
     }
     private fun decodeCoolant(raw: String): String {
-        val b = payload(raw, "4105", 1) ?: return "sem resposta"
+        val b = payload(raw, "4105", 1) ?: return unavailable(raw)
         return "${b[0] - 40} °C"
     }
     private fun decodeSpeed(raw: String): String {
-        val b = payload(raw, "410D", 1) ?: return "sem resposta"
+        val b = payload(raw, "410D", 1) ?: return unavailable(raw)
         return "${b[0]} km/h"
     }
 
     private fun decodeTemperature(raw: String, marker: String): String {
-        val b = payload(raw, marker, 1) ?: return "sem resposta"
+        val b = payload(raw, marker, 1) ?: return unavailable(raw)
         return "${b[0] - 40} °C"
     }
 
     private fun decodePercent(raw: String, marker: String): String {
-        val b = payload(raw, marker, 1) ?: return "sem resposta"
+        val b = payload(raw, marker, 1) ?: return unavailable(raw)
         return "%.1f%%".format(b[0] * 100.0 / 255.0)
     }
 
     private fun decodeMap(raw: String): String {
-        val b = payload(raw, "410B", 1) ?: return "sem resposta"
+        val b = payload(raw, "410B", 1) ?: return unavailable(raw)
         return "${b[0]} kPa"
     }
 
     private fun decodeFuelTrim(raw: String, marker: String): String {
-        val b = payload(raw, marker, 1) ?: return "sem resposta"
+        val b = payload(raw, marker, 1) ?: return unavailable(raw)
         return "%.1f%%".format((b[0] - 128) * 100.0 / 128.0)
     }
 
     private fun decodeTiming(raw: String): String {
-        val b = payload(raw, "410E", 1) ?: return "sem resposta"
+        val b = payload(raw, "410E", 1) ?: return unavailable(raw)
         return "%.1f°".format(b[0] / 2.0 - 64.0)
     }
 
     private fun decodeModuleVoltage(raw: String): String {
-        val b = payload(raw, "4142", 2) ?: return "sem resposta"
+        val b = payload(raw, "4142", 2) ?: return unavailable(raw)
         return "%.2f V".format((b[0] * 256 + b[1]) / 1000.0)
     }
 
@@ -846,17 +849,8 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
         val mil = (b[0] and 0x80) != 0
         val ignition = if (mil) "MIL acesa" else "MIL apagada"
         val dtcs = b[0] and 0x7F
-        val monitorNames = listOf("Falha de ignição", "Sistema de combustível", "Componentes gerais",
-            "Catalisador", "Catalisador aquecido", "Sistema EVAP", "Ar secundário",
-            "Refrigerante A/C", "Sensor de oxigênio", "Aquecedor do sensor de oxigênio")
-        val incomplete = mutableListOf<String>()
-        // Readiness bitmaps vary by fuel type; only expose the supported monitor status bits.
-        val statusByte = b[1]
-        monitorNames.take(8).forEachIndexed { index, name ->
-            if ((statusByte and (1 shl (7 - index))) != 0) incomplete += name
-        }
-        return "$ignition • $dtcs DTC(s) informados • Monitores incompletos: " +
-            if (incomplete.isEmpty()) "nenhum sinalizado" else incomplete.joinToString(", ")
+        val monitorBytes = b.drop(1).joinToString(" ") { "%02X".format(it) }
+        return "$ignition • $dtcs DTC(s) informados • Bitmap bruto dos monitores (B-D): $monitorBytes"
     }
 
     private fun showStatus(message: String, connected: Boolean) {
