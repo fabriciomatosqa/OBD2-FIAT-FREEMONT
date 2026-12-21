@@ -1,0 +1,41 @@
+package br.com.aurora.obd2freemont
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class Elm327ProtocolTest {
+    @Test fun parsesPidWithCommandEcho() {
+        assertEquals(listOf(0x1A, 0xF8), Elm327Protocol.payload("010C\\r41 0C 1A F8>", "410C", 2))
+    }
+
+    @Test fun parsesPidWithCanHeader() {
+        assertEquals(listOf(0x1A, 0xF8), Elm327Protocol.payload("7E8 06 41 0C 1A F8", "410C", 2))
+    }
+
+    @Test fun parsesPidWithExtendedCanHeader() {
+        assertEquals(listOf(0x1A, 0xF8), Elm327Protocol.payload("18DAF11004410C1AF8", "410C", 2))
+    }
+
+    @Test fun decodesStoredTroubleCode() {
+        val codes = Elm327Protocol.decodeDtcs("43 01 03 00 00", 3)
+        assertEquals(listOf("P0103"), codes.map { it.code })
+    }
+
+    @Test fun decodesPendingTroubleCode() {
+        val codes = Elm327Protocol.decodeDtcs("47 01 01 00 00", 7)
+        assertEquals(listOf("P0101"), codes.map { it.code })
+    }
+
+    @Test fun ignoresNoDataAndEmptyCodes() {
+        assertTrue(Elm327Protocol.decodeDtcs("NO DATA", 3).isEmpty())
+        assertTrue(Elm327Protocol.decodeDtcs("43 00 00 00 00", 3).isEmpty())
+    }
+
+    @Test fun detectsSupportedPidBitmap() {
+        val supported = Elm327Protocol.supportedPids("41 00 08 18 00 00", 0x00)
+        assertTrue(0x04 in supported)
+        assertTrue(0x05 in supported)
+        assertTrue(0x0C in supported)
+    }
+}
