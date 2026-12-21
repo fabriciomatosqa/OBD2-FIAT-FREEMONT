@@ -716,7 +716,8 @@ class MainActivity : Activity() {
             liveButton.text = "Ⅱ   Parar monitoramento"
             append("Monitoramento iniciado. Os parâmetros serão atualizados automaticamente.")
             mainHandler.removeCallbacks(monitorTask)
-            mainHandler.post(monitorTask)
+            readLiveData(logResult = true)
+            mainHandler.postDelayed(monitorTask, 2500)
         }
     }
 
