@@ -61,6 +61,7 @@ class MainActivity : Activity() {
     private lateinit var vehicleSpecText: TextView
     private lateinit var vehicleNameText: TextView
     private var selectedVehicle: VehicleProfile? = null
+    private var selectedVehicleYear: Int? = null
     private var demoCodes = mutableListOf("P0301" to "Falha de combustão detectada no cilindro 1", "P0118" to "Sinal alto no circuito do sensor de temperatura do motor")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -359,6 +360,7 @@ class MainActivity : Activity() {
         val engine = engineSpinner.selectedItem?.toString() ?: return
         val profile = VehicleCatalog.profile(brand, model, year, engine) ?: return
         selectedVehicle = profile
+        selectedVehicleYear = year
         vehicleNameText.text = "$brand $model • $year"
         vehicleSpecText.text = "MERCADO: ${profile.market}\nCÂMBIO: ${profile.transmission}\n${profile.notes}"
     }
@@ -818,7 +820,7 @@ class MainActivity : Activity() {
                     val raw = runCatching { command("%02X".format(mode)) }.getOrElse { "NO DATA" }
                     DiagnosticReport.parse(label, mode, marker, raw)
                 }
-                val report = DiagnosticReport.format(readings, selectedVehicle?.let { "${it.brand} ${it.model} ${yearSpinner.selectedItem} • ${it.engine} • ${it.transmission}" } ?: "Veículo não selecionado")
+                val report = DiagnosticReport.format(readings, selectedVehicle?.let { "${it.brand} ${it.model} ${selectedVehicleYear ?: "ano não informado"} • ${it.engine} • ${it.transmission}" } ?: "Veículo não selecionado")
                 val saved = runCatching {
                     val dir = File(filesDir, "diagnostics").apply { mkdirs() }
                     val file = File(dir, "scan-${System.currentTimeMillis()}.txt")
