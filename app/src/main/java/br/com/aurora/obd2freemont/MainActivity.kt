@@ -54,6 +54,7 @@ class MainActivity : Activity() {
         if (BuildConfig.DEMO_MODE) {
             showStatus("MODO DEMONSTRAÇÃO • dados simulados", true)
             append("Modo demonstração ativo. Nenhum comando será enviado ao veículo ou adaptador.")
+            checkForUpdates(silent = true)
         } else {
             requestBluetoothPermissionIfNeeded()
             loadPairedDevices()
@@ -283,7 +284,7 @@ class MainActivity : Activity() {
 
     private fun checkForUpdates(silent: Boolean) {
         updateButton.isEnabled = false
-        if (!silent) append("Consultando atualizações no GitHub...")
+        if (!silent) append("Consultando atualizações Aurora no GitHub...")
         executor.execute {
             try {
                 val connection = (URL("https://api.github.com/repos/fabriciomatosqa/OBD2-FIAT-FREEMONT/releases/latest").openConnection() as HttpURLConnection).apply {
@@ -297,36 +298,41 @@ class MainActivity : Activity() {
                     val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                     connection.disconnect()
                     val reason = if (responseCode == HttpURLConnection.HTTP_NOT_FOUND)
-                        "Ainda não existe uma Release publicada no GitHub. A atualização automática só funciona depois da primeira versão assinada."
+                        "Ainda não existe uma Release Android publicada. A atualização automática ficará disponível após a primeira publicação."
                     else "GitHub respondeu HTTP $responseCode ${detail.take(180)}"
                     throw IllegalStateException(reason)
                 }
                 val json = connection.inputStream.bufferedReader().use { it.readText() }
                 connection.disconnect()
                 val release = JSONObject(json)
-                val tag = release.optString("tag_name").removePrefix("v")
+                val tagName = release.optString("tag_name")
+                if (!tagName.startsWith("android-v")) throw IllegalStateException("Release Android inválida.")
+                val version = tagName.removePrefix("android-v")
+                val assetName = if (BuildConfig.DEMO_MODE) "aurora-obd2-demo.apk" else "aurora-obd2-real.apk"
                 val assets = release.optJSONArray("assets")
                 var apkUrl: String? = null
                 if (assets != null) {
                     for (i in 0 until assets.length()) {
                         val asset = assets.getJSONObject(i)
-                        if (asset.optString("name") == "app-release.apk") apkUrl = asset.optString("browser_download_url")
+                        if (asset.optString("name") == assetName && asset.optString("state") == "uploaded") {
+                            apkUrl = asset.optString("browser_download_url")
+                        }
                     }
                 }
-                val latest = tag.split(".").mapNotNull { it.toIntOrNull() }
+                val latest = version.split(".").mapNotNull { it.toIntOrNull() }
                 val current = BuildConfig.VERSION_NAME.substringBefore("-").split(".").mapNotNull { it.toIntOrNull() }
-                val newer = compareVersions(latest, current) > 0
+                val newer = latest.size == 3 && compareVersions(latest, current) > 0
                 runOnUiThread {
                     updateButton.isEnabled = true
                     if (newer && !apkUrl.isNullOrBlank()) {
                         android.app.AlertDialog.Builder(this)
                             .setTitle("Atualização disponível")
-                            .setMessage("Aurora OBD2 $tag está disponível. Versão instalada: ${BuildConfig.VERSION_NAME}. Deseja baixar e instalar?")
+                            .setMessage("Aurora OBD2 $version está disponível. Versão instalada: ${BuildConfig.VERSION_NAME}. Deseja baixar e instalar?")
                             .setNegativeButton("Depois", null)
-                            .setPositiveButton("Atualizar") { _, _ -> downloadAndInstall(apkUrl!!, tag) }
+                            .setPositiveButton("Atualizar") { _, _ -> downloadAndInstall(apkUrl!!, version) }
                             .show()
                     } else if (!silent) {
-                        append(if (newer) "Versão $tag encontrada, mas o APK não está anexado à Release." else "Você já está usando a versão mais recente (${BuildConfig.VERSION_NAME}).")
+                        append(if (newer) "A versão $version foi encontrada, mas o APK desta edição não está anexado." else "Você já está usando a versão mais recente (${BuildConfig.VERSION_NAME}).")
                     }
                 }
             } catch (e: Exception) {
@@ -348,6 +354,10 @@ class MainActivity : Activity() {
     }
 
     private fun downloadAndInstall(apkUrl: String, version: String) {
+        if (!apkUrl.startsWith("https://github.com/fabriciomatosqa/OBD2-FIAT-FREEMONT/releases/download/android-v")) {
+            append("Origem da atualização inválida. Download cancelado.")
+            return
+        }
         updateButton.isEnabled = false
         append("Baixando Aurora OBD2 $version...")
         executor.execute {
@@ -356,10 +366,15 @@ class MainActivity : Activity() {
                     connectTimeout = 15000
                     readTimeout = 30000
                     instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Aurora-OBD2-Android")
                 }
-                val apkFile = File(getExternalFilesDir(null), "aurora-obd2-$version.apk")
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IllegalStateException("HTTP ${connection.responseCode}")
+                val apkFile = File(cacheDir, if (BuildConfig.DEMO_MODE) "aurora-obd2-demo-update.apk" else "aurora-obd2-real-update.apk")
                 connection.inputStream.use { input ->
-                    apkFile.outputStream().use { output -> input.copyTo(output) }
+                    apkFile.outputStream().use { output ->
+                        input.copyTo(output)
+                        output.fd.sync()
+                    }
                 }
                 connection.disconnect()
                 runOnUiThread {
@@ -367,7 +382,7 @@ class MainActivity : Activity() {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
                         android.app.AlertDialog.Builder(this)
                             .setTitle("Permitir instalação")
-                            .setMessage("O Android precisa permitir que o Aurora instale atualizações baixadas por ele. Ative a permissão na próxima tela e depois toque novamente em Verificar atualizações.")
+                            .setMessage("O Android precisa permitir que o Aurora instale atualizações baixadas por ele. Ative a permissão na próxima tela e depois tente novamente.")
                             .setPositiveButton("Abrir configuração") { _, _ ->
                                 startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
                             }
