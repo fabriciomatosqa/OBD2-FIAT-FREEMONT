@@ -1,0 +1,49 @@
+name: Publish signed Android release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Validate signing secrets
+        env:
+          AURORA_KEYSTORE_BASE64: ${{ secrets.AURORA_KEYSTORE_BASE64 }}
+          AURORA_KEYSTORE_PASSWORD: ${{ secrets.AURORA_KEYSTORE_PASSWORD }}
+          AURORA_KEY_ALIAS: ${{ secrets.AURORA_KEY_ALIAS }}
+          AURORA_KEY_PASSWORD: ${{ secrets.AURORA_KEY_PASSWORD }}
+        run: |
+          test -n "$AURORA_KEYSTORE_BASE64" || (echo "Missing AURORA_KEYSTORE_BASE64 secret" && exit 1)
+          test -n "$AURORA_KEYSTORE_PASSWORD" || (echo "Missing AURORA_KEYSTORE_PASSWORD secret" && exit 1)
+          test -n "$AURORA_KEY_ALIAS" || (echo "Missing AURORA_KEY_ALIAS secret" && exit 1)
+          test -n "$AURORA_KEY_PASSWORD" || (echo "Missing AURORA_KEY_PASSWORD secret" && exit 1)
+      - name: Build signed APK
+        env:
+          AURORA_KEYSTORE_BASE64: ${{ secrets.AURORA_KEYSTORE_BASE64 }}
+          AURORA_KEYSTORE_PASSWORD: ${{ secrets.AURORA_KEYSTORE_PASSWORD }}
+          AURORA_KEY_ALIAS: ${{ secrets.AURORA_KEY_ALIAS }}
+          AURORA_KEY_PASSWORD: ${{ secrets.AURORA_KEY_PASSWORD }}
+        run: gradle --no-daemon assembleRelease
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk app-release.apk
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Aurora OBD2 ${{ github.ref_name }}
+          generate_release_notes: true
+          files: app-release.apk
