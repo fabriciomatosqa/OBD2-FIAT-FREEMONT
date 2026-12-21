@@ -52,6 +52,7 @@ class MainActivity : Activity() {
     private val devices = mutableListOf<BluetoothDevice>()
     private val metricViews = mutableMapOf<String, TextView>()
     private var supportedPids: Set<Int> = emptySet()
+    private var lastSavedDiagnostic: File? = null
     private val codes = linkedMapOf<String, String>()
     private var demoCodes = mutableListOf("P0301" to "Falha de combustão detectada no cilindro 1", "P0118" to "Sinal alto no circuito do sensor de temperatura do motor")
 
@@ -184,6 +185,10 @@ class MainActivity : Activity() {
         clearButton = makeButton("⌫   Apagar códigos de falha", false).apply {
             isEnabled = BuildConfig.DEMO_MODE
             setOnClickListener {
+                if (!BuildConfig.DEMO_MODE && lastSavedDiagnostic?.exists() != true) {
+                    append("Faça uma leitura e salve o relatório antes de solicitar a limpeza.")
+                    return@setOnClickListener
+                }
                 android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("Apagar códigos?")
                      .setMessage(if (BuildConfig.DEMO_MODE) "Na demonstração, isso apenas limpa a lista fictícia de falhas. Nenhum veículo será alterado." else "O comando OBD de limpeza (04) pode apagar dados de diagnóstico e readiness. Salve os códigos antes de prosseguir.")
@@ -192,7 +197,10 @@ class MainActivity : Activity() {
                         if (BuildConfig.DEMO_MODE) {
                             demoCodes.clear()
                             append("SIMULAÇÃO: lista de falhas fictícias limpa. Nenhum veículo foi afetado.")
-                        } else runCommand("04", "Solicitando limpeza de DTC...")
+                         } else {
+                            lastSavedDiagnostic = null
+                            runCommand("04", "Solicitação de limpeza OBD-II genérica; faça nova leitura para verificar o resultado.")
+                        }
                     }
                     .show()
             }
@@ -715,11 +723,12 @@ class MainActivity : Activity() {
                     val dir = File(filesDir, "diagnostics").apply { mkdirs() }
                     val file = File(dir, "scan-${System.currentTimeMillis()}.txt")
                     file.writeText(report)
-                    file.name
+                    file
                 }.getOrNull()
                 runOnUiThread {
+                    lastSavedDiagnostic = saved
                     append(report)
-                    append(if (saved != null) "Relatório salvo no histórico local: $saved" else "Não foi possível salvar o relatório local.")
+                    append(if (saved != null) "Relatório salvo no histórico local: ${saved.name}" else "Não foi possível salvar o relatório local.")
                 }
             } catch (e: Exception) {
                 runOnUiThread { append("Falha ao ler DTC: ${e.message}") }
