@@ -541,6 +541,8 @@ class MainActivity : Activity() {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 .apply { clipData = android.content.ClipData.newRawUri("Aurora OBD2 update", uri) }
             pendingInstallFile = null
+            updateButton.text = "↻   Verificar atualizações"
+            updateButton.setOnClickListener { checkForUpdates(silent = false) }
             startActivity(installIntent)
         } catch (e: Exception) {
             append("Não foi possível abrir o instalador: ${e.message}")
@@ -549,7 +551,17 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (pendingInstallFile != null) installPendingUpdate()
+        if (pendingInstallFile != null) {
+            val canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
+            if (canInstall) {
+                updateButton.text = "↻   Verificar atualizações"
+                updateButton.setOnClickListener { checkForUpdates(silent = false) }
+                installPendingUpdate()
+            } else {
+                updateButton.text = "Instalar atualização baixada"
+                updateButton.setOnClickListener { installPendingUpdate() }
+            }
+        }
     }
 
     private fun hasBluetoothPermissions(): Boolean = Build.VERSION.SDK_INT < 31 ||
@@ -640,6 +652,7 @@ class MainActivity : Activity() {
     }
 
     private fun disconnect() {
+        stopLiveMonitoring()
         executor.execute {
             closeConnection()
             runOnUiThread {
