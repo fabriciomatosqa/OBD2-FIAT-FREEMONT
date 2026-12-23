@@ -43,6 +43,15 @@ class Elm327ProtocolTest {
         assertEquals("WP0ZZZ99ZTS39301", Elm327Protocol.mode09Ascii(raw, 0x02))
     }
 
+    @Test fun parsesMode02FreezeFramePayload() {
+        assertEquals(listOf(0x1A, 0xF8), Elm327Protocol.mode02Payload("42 0C 00 1A F8", 0x0C, 2))
+    }
+
+    @Test fun decodesFreezeFrameDtcPair() {
+        assertEquals("P0103", Elm327Protocol.decodeDtcPair(0x01, 0x03))
+        assertEquals(null, Elm327Protocol.decodeDtcPair(0x00, 0x00))
+    }
+
     @Test fun detectsSupportedPidBitmap() {
         val supported = Elm327Protocol.supportedPids("41 00 18 18 00 00", 0x00)
         assertTrue(0x04 in supported)
