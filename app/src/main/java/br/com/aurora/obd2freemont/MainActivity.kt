@@ -1190,7 +1190,79 @@ class MainActivity : Activity() {
                         android.app.AlertDialog.Builder(this).setTitle(labels[index])
                             .setMessage(report).setPositiveButton("Fechar", null).show()
                     }.setNegativeButton("Voltar", null).show()
-            }.setNegativeButton("Fechar", null).show()
+            }.setNegativeButton("Fechar", null)
+            .setNeutralButton("Pré/pós-reparo", null)
+            .create().apply {
+                setOnShowListener {
+                    getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                        dismiss()
+                        showRepairComparison(files)
+                    }
+                }
+            }.show()
+    }
+
+    private fun showRepairComparison(files: List<File>) {
+        if (files.size < 2) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Relatório pré e pós-reparo")
+                .setMessage("É necessário ter pelo menos duas leituras reais salvas: uma antes e outra depois do reparo.")
+                .setPositiveButton("Fechar", null).show()
+            return
+        }
+        val labels = files.map { file ->
+            val date = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale("pt", "BR"))
+                .format(java.util.Date(file.lastModified()))
+            "$date • ${file.name}"
+        }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Selecione o diagnóstico ANTES do reparo")
+            .setItems(labels) { _, beforeIndex ->
+                val beforeFile = files[beforeIndex]
+                val afterCandidates = files.filter { it.lastModified() > beforeFile.lastModified() }
+                if (afterCandidates.isEmpty()) {
+                    android.app.AlertDialog.Builder(this)
+                        .setMessage("Não há uma leitura posterior à selecionada. Faça um novo diagnóstico depois do reparo.")
+                        .setPositiveButton("Fechar", null).show()
+                    return@setItems
+                }
+                val afterLabels = afterCandidates.map { file ->
+                    val date = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale("pt", "BR"))
+                        .format(java.util.Date(file.lastModified()))
+                    "$date • ${file.name}"
+                }.toTypedArray()
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Selecione o diagnóstico DEPOIS do reparo")
+                    .setItems(afterLabels) { _, afterIndex ->
+                        val afterFile = afterCandidates[afterIndex]
+                        val beforeText = runCatching { beforeFile.readText() }.getOrElse { "" }
+                        val afterText = runCatching { afterFile.readText() }.getOrElse { "" }
+                        val comparison = HealthHistory.compareRepair(
+                            HealthHistory.Snapshot(beforeFile.lastModified(), beforeText),
+                            HealthHistory.Snapshot(afterFile.lastModified(), afterText)
+                        )
+                        val report = buildString {
+                            append("AURORA OBD2 • RELATÓRIO PRÉ E PÓS-REPARO\n")
+                            append("ANTES: ${comparison.beforeDate} • ${beforeFile.name}\n")
+                            append("DEPOIS: ${comparison.afterDate} • ${afterFile.name}\n\n")
+                            append("FALHAS QUE NÃO REAPARECERAM: ${comparison.resolvedCodes.joinToString().ifBlank { "nenhuma" }}\n")
+                            append("FALHAS QUE CONTINUAM: ${comparison.persistentCodes.joinToString().ifBlank { "nenhuma" }}\n")
+                            append("FALHAS NOVAS: ${comparison.newCodes.joinToString().ifBlank { "nenhuma" }}\n\n")
+                            append("CÓDIGOS ANTES: ${comparison.beforeCodes.joinToString().ifBlank { "nenhum" }}\n")
+                            append("CÓDIGOS DEPOIS: ${comparison.afterCodes.joinToString().ifBlank { "nenhum" }}\n\n")
+                            append("Observação: um código ausente na leitura posterior não comprova, sozinho, que a causa foi corrigida. Confirme com teste de rodagem, condições equivalentes e nova leitura. A comparação cobre apenas códigos presentes nos relatórios selecionados.")
+                        }
+                        val saved = runCatching {
+                            val dir = File(filesDir, "diagnostics").apply { mkdirs() }
+                            File(dir, "repair-comparison-${System.currentTimeMillis()}.txt").apply { writeText(report) }
+                        }.getOrNull()
+                        val finalReport = report + if (saved != null) "\n\nRelatório comparativo salvo: ${saved.name}" else "\n\nNão foi possível salvar uma cópia do comparativo."
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle("Resultado pré e pós-reparo")
+                            .setMessage(finalReport)
+                            .setPositiveButton("Fechar", null).show()
+                    }.setNegativeButton("Cancelar", null).show()
+            }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun decodeDtc(raw: String): List<String> =
