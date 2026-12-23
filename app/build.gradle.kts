@@ -15,8 +15,8 @@ android {
         applicationId = "br.com.aurora.obd2freemont"
         minSdk = 23
         targetSdk = 35
-        versionCode = 29
-        versionName = "0.0.29"
+        versionCode = 30
+        versionName = "0.0.30"
     }
 
     signingConfigs {
