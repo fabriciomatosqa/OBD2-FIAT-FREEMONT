@@ -10,6 +10,8 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:label="Aurora OBD2"
+        android:icon="@drawable/aurora_app_icon"
+        android:roundIcon="@drawable/aurora_app_icon"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
         <provider
