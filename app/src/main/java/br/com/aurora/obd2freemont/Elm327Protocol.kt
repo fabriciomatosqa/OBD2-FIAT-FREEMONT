@@ -120,23 +120,60 @@ internal object Elm327Protocol {
     }
 
 
-    /** Extract ASCII records returned by OBD service 09 (VIN / ECU name / CAL ID). */
-    fun mode09Ascii(raw: String, pid: Int, record: Int = 1): String? {
-        val bytes = responseBytes(raw)
-        val start = bytes.indices.firstOrNull { i ->
-            i + 2 < bytes.size && bytes[i] == 0x49 && bytes[i + 1] == pid
-        } ?: return null
-        var cursor = start + 2
-        if (cursor < bytes.size && bytes[cursor] == record) cursor++
-        val chars = StringBuilder()
-        while (cursor < bytes.size) {
-            val value = bytes[cursor++]
-            if (value == 0x00) break
-            if (value in 0x20..0x7E) chars.append(value.toChar())
-            else if (chars.isNotEmpty()) break
+    data class EcuIdentity(
+        val vin: String? = null,
+        val calibrationIds: List<String> = emptyList(),
+        val calibrationVerificationNumbers: List<String> = emptyList(),
+        val ecuNames: List<String> = emptyList()
+    ) {
+        fun reportLines(): List<String> = buildList {
+            add("Módulo consultado: ECU que responde ao diagnóstico OBD-II (PCM/ECM quando aplicável)")
+            ecuNames.forEach { add("Nome informado pela ECU: $it") }
+            vin?.let { add("VIN informado pela ECU: $it") }
+            calibrationIds.forEach { add("CAL ID: $it") }
+            calibrationVerificationNumbers.forEach { add("CVN: $it") }
+            if (size == 1) add("Identificação/calibração não disponibilizada pela ECU.")
         }
-        return chars.toString().trim().takeIf { it.isNotBlank() }
     }
+
+    /** Extrai todos os registros ASCII do serviço OBD 09, preservando a ordem de resposta. */
+    fun mode09AsciiRecords(raw: String, pid: Int): List<String> {
+        val bytes = responseBytes(raw)
+        val starts = bytes.indices.filter { i ->
+            i + 2 < bytes.size && bytes[i] == 0x49 && bytes[i + 1] == pid
+        }
+        return starts.mapNotNull { start ->
+            var cursor = start + 2
+            if (cursor < bytes.size && bytes[cursor] in 1..0x20) cursor++ // índice do registro
+            val chars = StringBuilder()
+            while (cursor < bytes.size && !(cursor + 1 < bytes.size && bytes[cursor] == 0x49 && bytes[cursor + 1] == pid)) {
+                val value = bytes[cursor++]
+                if (value == 0x00) break
+                if (value in 0x20..0x7E) chars.append(value.toChar())
+                else if (chars.isNotEmpty()) break
+            }
+            chars.toString().trim().takeIf { it.isNotBlank() }
+        }.distinct()
+    }
+
+    /** CVNs são registros binários de quatro bytes; são exibidos em hexadecimal, sem interpretação. */
+    fun mode09HexRecords(raw: String, pid: Int, bytesPerRecord: Int = 4): List<String> {
+        val bytes = responseBytes(raw)
+        val starts = bytes.indices.filter { i ->
+            i + 2 < bytes.size && bytes[i] == 0x49 && bytes[i + 1] == pid
+        }
+        return starts.mapNotNull { start ->
+            var cursor = start + 2
+            if (cursor < bytes.size && bytes[cursor] in 1..0x20) cursor++
+            if (cursor + bytesPerRecord > bytes.size) return@mapNotNull null
+            val data = bytes.subList(cursor, cursor + bytesPerRecord)
+            if (data.any { it !in 0..255 }) null else data.joinToString("") { "%02X".format(it) }
+        }.distinct()
+    }
+
+    /** Compatibility helper: first ASCII record from OBD service 09. */
+    fun mode09Ascii(raw: String, pid: Int, record: Int = 1): String? =
+        mode09AsciiRecords(raw, pid).getOrNull(record - 1)
 
     /** Mode 02 freeze-frame payload; frame 00 is the first stored snapshot. */
     fun mode02Payload(raw: String, pid: Int, count: Int): List<Int>? =
