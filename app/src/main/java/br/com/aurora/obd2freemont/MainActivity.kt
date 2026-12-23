@@ -1248,18 +1248,24 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
     }
 }
 
-private class AuroraBrandMarkView(context: android.content.Context) : View(context) {
+private class AuroraBrandMarkView(context:android.content.Context):View(context){
     private val p=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(c:android.graphics.Canvas){
         super.onDraw(c);val z=minOf(width,height).toFloat();val k=c.save()
         c.translate((width-z)/2f,(height-z)/2f);c.scale(z/100f,z/100f)
-        val a=android.graphics.Path().apply{moveTo(50f,4f);lineTo(5f,92f);lineTo(95f,92f);close()}
-        p.shader=android.graphics.LinearGradient(5f,8f,95f,92f,intArrayOf(Color.rgb(119,45,255),Color.rgb(22,116,255),Color.rgb(35,239,218)),null,android.graphics.Shader.TileMode.CLAMP)
-        p.setShadowLayer(8f,0f,0f,Color.rgb(0,145,255));c.drawPath(a,p);p.clearShadowLayer();p.shader=null
-        p.color=Color.rgb(5,13,35)
-        c.drawPath(android.graphics.Path().apply{moveTo(50f,38f);lineTo(26f,82f);lineTo(50f,74f);lineTo(74f,82f);close()},p)
-        p.color=Color.rgb(25,205,233)
-        c.drawPath(android.graphics.Path().apply{moveTo(50f,38f);lineTo(50f,74f);lineTo(74f,82f);close()},p)
+        p.shader=android.graphics.LinearGradient(0f,0f,100f,100f,intArrayOf(Color.rgb(30,8,67),Color.rgb(3,22,54),Color.rgb(0,65,88)),null,android.graphics.Shader.TileMode.CLAMP)
+        c.drawRoundRect(2f,2f,98f,98f,18f,18f,p);p.shader=null
+        p.style=android.graphics.Paint.Style.STROKE;p.strokeWidth=2.2f;p.color=Color.rgb(0,185,255);p.setShadowLayer(7f,0f,0f,Color.rgb(0,155,255))
+        c.drawRoundRect(2f,2f,98f,98f,18f,18f,p);p.clearShadowLayer();p.style=android.graphics.Paint.Style.FILL
+        val car=android.graphics.Path().apply{moveTo(13f,70f);lineTo(20f,54f);lineTo(34f,45f);lineTo(66f,45f);lineTo(80f,54f);lineTo(87f,70f);lineTo(84f,81f);lineTo(16f,81f);close()}
+        p.color=Color.rgb(5,15,39);c.drawPath(car,p)
+        p.style=android.graphics.Paint.Style.STROKE;p.strokeWidth=2.5f;p.color=Color.rgb(0,191,255);c.drawPath(car,p)
+        c.drawLine(28f,55f,72f,55f,p);c.drawLine(17f,67f,31f,67f,p);c.drawLine(69f,67f,83f,67f,p)
+        val tri=android.graphics.Path().apply{moveTo(50f,7f);lineTo(26f,54f);lineTo(74f,54f);close()}
+        p.style=android.graphics.Paint.Style.FILL;p.shader=android.graphics.LinearGradient(26f,7f,74f,54f,intArrayOf(Color.rgb(179,80,255),Color.rgb(42,130,255),Color.rgb(32,232,222)),null,android.graphics.Shader.TileMode.CLAMP)
+        p.setShadowLayer(7f,0f,0f,Color.rgb(0,151,255));c.drawPath(tri,p);p.clearShadowLayer();p.shader=null
+        p.color=Color.rgb(5,15,39);c.drawPath(android.graphics.Path().apply{moveTo(50f,30f);lineTo(39f,51f);lineTo(50f,47f);lineTo(61f,51f);close()},p)
+        p.typeface=android.graphics.Typeface.create("sans-serif-black",android.graphics.Typeface.BOLD);p.textAlign=android.graphics.Paint.Align.CENTER;p.textSize=12f;p.color=Color.WHITE;c.drawText("OBD2",50f,94f,p)
         c.restoreToCount(k)
     }
 }
