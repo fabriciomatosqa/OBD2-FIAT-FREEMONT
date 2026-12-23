@@ -1110,18 +1110,18 @@ class MainActivity : Activity() {
                 val report = buildString {
                     append(genericReport)
                     if (freezeFrame.isNotBlank()) {
-                        append("\\nDADOS CONGELADOS (FREEZE FRAME)\\n")
+                        append("\nDADOS CONGELADOS (FREEZE FRAME)\n")
                         append(freezeFrame)
                     } else {
-                        append("\\nFreeze frame: a ECU não forneceu dados para os parâmetros consultados.\\n")
+                        append("\nFreeze frame: a ECU não forneceu dados para os parâmetros consultados.\n")
                     }
                     if (identity.isNotEmpty()) {
-                        append("\\nIDENTIFICAÇÃO LIDA DIRETAMENTE DA ECU\\n")
-                        identity.forEach { append("$it\\n") }
+                        append("\nIDENTIFICAÇÃO LIDA DIRETAMENTE DA ECU\n")
+                        identity.forEach { append("$it\n") }
                     } else {
-                        append("\\nIdentificação VIN/CAL ID: ECU não forneceu dados pelo Mode 09 ou adaptador não suportou a consulta.\\n")
+                        append("\nIdentificação VIN/CAL ID: ECU não forneceu dados pelo Mode 09 ou adaptador não suportou a consulta.\n")
                     }
-                    if (vehicleNotes.isNotBlank()) append("\\n$vehicleNotes")
+                    if (vehicleNotes.isNotBlank()) append("\n$vehicleNotes")
                 }
                 val saved = runCatching {
                     val dir = File(filesDir, "diagnostics").apply { mkdirs() }
