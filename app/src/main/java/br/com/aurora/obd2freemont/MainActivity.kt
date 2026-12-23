@@ -58,6 +58,7 @@ class MainActivity : Activity() {
     private val metricViews = mutableMapOf<String, TextView>()
     private val telemetryCharts = mutableMapOf<String, AuroraTelemetryChartView>()
     private var supportedPids: Set<Int> = emptySet()
+    @Volatile private var lastEcuIdentity: Elm327Protocol.EcuIdentity? = null
     private var lastSavedDiagnostic: File? = null
     private val codes = linkedMapOf<String, String>()
     private lateinit var brandSpinner: Spinner
@@ -1035,6 +1036,8 @@ class MainActivity : Activity() {
                         .getOrDefault(emptySet()).let { discovered.addAll(it) }
                 }
                 supportedPids = discovered
+                val ecuIdentity = readEcuIdentity()
+                lastEcuIdentity = ecuIdentity
                 runOnUiThread {
                     showStatus("Conectado • ${device.name ?: "OBD2"}", true)
                     connectButton.text = "Desconectar"
@@ -1047,6 +1050,7 @@ class MainActivity : Activity() {
                     append("Conexão estabelecida. Protocolo automático iniciado. " +
                         if (supportedPids.isEmpty()) "A ECU não informou os PIDs suportados; as leituras serão tentadas individualmente."
                         else "${supportedPids.size} PIDs suportados identificados.")
+                    append("\nIDENTIFICAÇÃO AUTOMÁTICA DA ECU\n" + ecuIdentity.reportLines().joinToString("\n"))
                 }
             } catch (e: Exception) {
                 closeConnection()
@@ -1080,6 +1084,21 @@ class MainActivity : Activity() {
     }
 
     private fun command(cmd: String): String = obdClient.command(cmd)
+
+    /** Consulta identificação padrão OBD-II. Só registra valores efetivamente devolvidos pela ECU. */
+    private fun readEcuIdentity(): Elm327Protocol.EcuIdentity {
+        fun query(command: String): String = runCatching { command(command) }.getOrDefault("")
+        val vin = Elm327Protocol.mode09AsciiRecords(query("0902"), 0x02).firstOrNull()
+        val calibrationIds = Elm327Protocol.mode09AsciiRecords(query("0904"), 0x04)
+        val cvns = Elm327Protocol.mode09HexRecords(query("0906"), 0x06)
+        val ecuNames = Elm327Protocol.mode09AsciiRecords(query("090A"), 0x0A)
+        return Elm327Protocol.EcuIdentity(
+            vin = vin,
+            calibrationIds = calibrationIds,
+            calibrationVerificationNumbers = cvns,
+            ecuNames = ecuNames
+        )
+    }
 
     private fun runCommand(cmd: String, label: String) {
         executor.execute {
@@ -1134,11 +1153,8 @@ class MainActivity : Activity() {
                     frame(0x0D)?.firstOrNull()?.let { append("Velocidade no freeze frame: $it km/h\n") }
                     frame(0x0F)?.firstOrNull()?.let { append("Temperatura do ar admitido no freeze frame: ${it - 40} °C\n") }
                 }
-                val identity = buildList {
-                    runCatching { Elm327Protocol.mode09Ascii(command("0902"), 0x02) }.getOrNull()?.let { add("VIN informado pela ECU (Mode 09): $it") }
-                    runCatching { Elm327Protocol.mode09Ascii(command("0904"), 0x04) }.getOrNull()?.let { add("CAL ID informado pela ECU: $it") }
-                    runCatching { Elm327Protocol.mode09Ascii(command("090A"), 0x0A) }.getOrNull()?.let { add("Identificação da ECU: $it") }
-                }
+                val ecuIdentity = lastEcuIdentity ?: readEcuIdentity().also { lastEcuIdentity = it }
+                val identity = ecuIdentity.reportLines()
                 val vehicleNotes = selectedVehicle?.let { FreemontKnowledge.report(it, selectedVehicleYear) }.orEmpty()
                 val report = buildString {
                     append(genericReport)
@@ -1148,11 +1164,11 @@ class MainActivity : Activity() {
                     } else {
                         append("\nFreeze frame: a ECU não forneceu dados para os parâmetros consultados.\n")
                     }
-                    if (identity.isNotEmpty()) {
-                        append("\nIDENTIFICAÇÃO LIDA DIRETAMENTE DA ECU\n")
-                        identity.forEach { append("$it\n") }
-                    } else {
-                        append("\nIdentificação VIN/CAL ID: ECU não forneceu dados pelo Mode 09 ou adaptador não suportou a consulta.\n")
+                    append("\nIDENTIFICAÇÃO AUTOMÁTICA DA ECU (OBD-II / MODE 09)\n")
+                    identity.forEach { append("$it\n") }
+                    if (ecuIdentity.vin == null && ecuIdentity.calibrationIds.isEmpty() &&
+                        ecuIdentity.calibrationVerificationNumbers.isEmpty() && ecuIdentity.ecuNames.isEmpty()) {
+                        append("A ECU/adaptador não disponibilizou VIN, CAL ID, CVN ou nome do módulo.\n")
                     }
                     if (vehicleNotes.isNotBlank()) append("\n$vehicleNotes")
                 }
