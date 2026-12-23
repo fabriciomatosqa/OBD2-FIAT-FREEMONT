@@ -96,6 +96,25 @@ internal object Elm327Protocol {
         return result
     }
 
+
+    /** Extract ASCII records returned by OBD service 09 (VIN / ECU name / CAL ID). */
+    fun mode09Ascii(raw: String, pid: Int, record: Int = 1): String? {
+        val bytes = responseBytes(raw)
+        val start = bytes.indices.firstOrNull { i ->
+            i + 2 < bytes.size && bytes[i] == 0x49 && bytes[i + 1] == pid
+        } ?: return null
+        var cursor = start + 2
+        if (cursor < bytes.size && bytes[cursor] == record) cursor++
+        val chars = StringBuilder()
+        while (cursor < bytes.size) {
+            val value = bytes[cursor++]
+            if (value == 0x00) break
+            if (value in 0x20..0x7E) chars.append(value.toChar())
+            else if (chars.isNotEmpty()) break
+        }
+        return chars.toString().trim().takeIf { it.isNotBlank() }
+    }
+
     fun isNoData(raw: String): Boolean = listOf("NO DATA", "UNABLE TO CONNECT", "CAN ERROR")
         .any { raw.contains(it, true) }
 }
