@@ -1089,6 +1089,18 @@ class MainActivity : Activity() {
 
                 val vehicleLabel = selectedVehicle?.let { "${it.brand} ${it.model} ${selectedVehicleYear ?: "ano não informado"} • ${it.engine} • ${it.transmission}" } ?: "Veículo não selecionado"
                 val genericReport = DiagnosticReport.format(readings, vehicleLabel)
+                val freezeFrame = buildString {
+                    fun frame(pid: Int, count: Int = 1): List<Int>? =
+                        runCatching { Elm327Protocol.mode02Payload(command("02%02X00".format(pid)), pid, count) }.getOrNull()
+                    frame(0x02, 2)?.let {
+                        append("DTC associado ao freeze frame: ${Elm327Protocol.decodeDtcPair(it[0], it[1]) ?: "não informado"}\n")
+                    }
+                    frame(0x04)?.firstOrNull()?.let { append("Carga calculada no freeze frame: %.1f%%\n".format(it * 100.0 / 255.0)) }
+                    frame(0x05)?.firstOrNull()?.let { append("Temperatura do arrefecimento no freeze frame: ${it - 40} °C\n") }
+                    frame(0x0C, 2)?.let { append("RPM no freeze frame: %.0f rpm\n".format((it[0] * 256 + it[1]) / 4.0)) }
+                    frame(0x0D)?.firstOrNull()?.let { append("Velocidade no freeze frame: $it km/h\n") }
+                    frame(0x0F)?.firstOrNull()?.let { append("Temperatura do ar admitido no freeze frame: ${it - 40} °C\n") }
+                }
                 val identity = buildList {
                     runCatching { Elm327Protocol.mode09Ascii(command("0902"), 0x02) }.getOrNull()?.let { add("VIN informado pela ECU (Mode 09): $it") }
                     runCatching { Elm327Protocol.mode09Ascii(command("0904"), 0x04) }.getOrNull()?.let { add("CAL ID informado pela ECU: $it") }
@@ -1097,6 +1109,12 @@ class MainActivity : Activity() {
                 val vehicleNotes = selectedVehicle?.let { FreemontKnowledge.report(it, selectedVehicleYear) }.orEmpty()
                 val report = buildString {
                     append(genericReport)
+                    if (freezeFrame.isNotBlank()) {
+                        append("\\nDADOS CONGELADOS (FREEZE FRAME)\\n")
+                        append(freezeFrame)
+                    } else {
+                        append("\\nFreeze frame: a ECU não forneceu dados para os parâmetros consultados.\\n")
+                    }
                     if (identity.isNotEmpty()) {
                         append("\\nIDENTIFICAÇÃO LIDA DIRETAMENTE DA ECU\\n")
                         identity.forEach { append("$it\\n") }
