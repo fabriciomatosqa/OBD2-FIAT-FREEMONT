@@ -13,6 +13,15 @@ internal object HealthHistory {
         val firstSeen: String,
         val lastSeen: String
     )
+    data class RepairComparison(
+        val beforeDate: String,
+        val afterDate: String,
+        val beforeCodes: Set<String>,
+        val afterCodes: Set<String>,
+        val resolvedCodes: List<String>,
+        val persistentCodes: List<String>,
+        val newCodes: List<String>
+    )
     data class Analysis(
         val totalScans: Int,
         val recurringCodes: List<Recurrence>,
@@ -26,6 +35,20 @@ internal object HealthHistory {
 
     private val dtcPattern = Regex("\\b[PCBU][0-9A-F]{4}\\b")
     private val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR"))
+
+    fun compareRepair(before: Snapshot, after: Snapshot): RepairComparison {
+        val beforeCodes = dtcPattern.findAll(before.report.uppercase()).map { it.value }.toSet()
+        val afterCodes = dtcPattern.findAll(after.report.uppercase()).map { it.value }.toSet()
+        return RepairComparison(
+            beforeDate = dateFormat.format(Date(before.timestamp)),
+            afterDate = dateFormat.format(Date(after.timestamp)),
+            beforeCodes = beforeCodes,
+            afterCodes = afterCodes,
+            resolvedCodes = (beforeCodes - afterCodes).sorted(),
+            persistentCodes = (beforeCodes intersect afterCodes).sorted(),
+            newCodes = (afterCodes - beforeCodes).sorted()
+        )
+    }
 
     fun analyze(input: List<Snapshot>): Analysis {
         val scans = input.sortedByDescending { it.timestamp }
