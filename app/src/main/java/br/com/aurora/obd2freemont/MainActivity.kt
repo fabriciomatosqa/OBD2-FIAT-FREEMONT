@@ -330,6 +330,43 @@ class MainActivity : Activity() {
             textSize = 11f; setTextColor(Color.rgb(194, 207, 226))
         })
         content.addView(vehicleInfo)
+
+        content.addView(section("ARQUITETURA ELETRÔNICA • FREEMONT", cyan).apply {
+            setPadding(0, dp(20), 0, dp(8))
+        })
+        val architecture = card(surface)
+        architecture.addView(TextView(this).apply {
+            text = "A Freemont/Journey utiliza vários módulos eletrônicos independentes. A lista abaixo é a cobertura de referência documentada para Freemont 2012; não significa que o ELM327 Bluetooth comum consiga acessar todos eles."
+            textSize = 12f; setTextColor(Color.rgb(194, 207, 226)); setPadding(0, 0, 0, dp(10))
+        })
+        architecture.addView(TextView(this).apply {
+            text = "REDE DE DIAGNÓSTICO"
+            textSize = 10f; letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(cyan); setPadding(0, dp(4), 0, dp(4))
+        })
+        architecture.addView(TextView(this).apply {
+            text = "CAN-C / HS-CAN: pinos 6 e 14 do conector OBD.\\nCAN-IHS / MS-CAN: pinos 3 e 11.\\nAcesso à segunda rede exige interface compatível ou adaptador de cruzamento; o ELM327 padrão ligado apenas aos pinos 6/14 não faz uma varredura completa."
+            textSize = 11f; setTextColor(Color.WHITE); setLineSpacing(dp(2).toFloat(), 1f)
+        })
+        architecture.addView(TextView(this).apply {
+            text = "MÓDULOS IDENTIFICADOS NA DOCUMENTAÇÃO"
+            textSize = 10f; letterSpacing = .12f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(cyan); setPadding(0, dp(12), 0, dp(4))
+        })
+        FreemontKnowledge.modules2012.forEach { module ->
+            architecture.addView(TextView(this).apply {
+                text = "•  ${module.code} — ${module.name}\\n   ${module.description}"
+                textSize = 11f; setTextColor(Color.rgb(213, 225, 241))
+                setPadding(dp(2), dp(4), 0, dp(4)); setLineSpacing(dp(1).toFloat(), 1f)
+            })
+        }
+        architecture.addView(TextView(this).apply {
+            text = "LIMITE DESTA VERSÃO: leitura OBD-II genérica do trem de força/emissões. ABS, airbag, BCM, TCM e demais módulos ainda precisam de comunicação aprimorada específica Chrysler/FCA. Não enviar comandos de limpeza ou programação a módulos sem identificação e rotina confirmadas."
+            textSize = 11f; setTextColor(Color.rgb(255, 196, 112))
+            setPadding(0, dp(10), 0, 0); setLineSpacing(dp(2).toFloat(), 1f)
+        })
+        content.addView(architecture)
+
         setupVehicleSelector()
 
         pageStarts["connection"] = content.childCount
@@ -1049,7 +1086,25 @@ class MainActivity : Activity() {
                     val raw = runCatching { command("%02X".format(mode)) }.getOrElse { "NO DATA" }
                     DiagnosticReport.parse(label, mode, marker, raw)
                 }
-                val report = DiagnosticReport.format(readings, selectedVehicle?.let { "${it.brand} ${it.model} ${selectedVehicleYear ?: "ano não informado"} • ${it.engine} • ${it.transmission}" } ?: "Veículo não selecionado")
+
+                val vehicleLabel = selectedVehicle?.let { "${it.brand} ${it.model} ${selectedVehicleYear ?: "ano não informado"} • ${it.engine} • ${it.transmission}" } ?: "Veículo não selecionado"
+                val genericReport = DiagnosticReport.format(readings, vehicleLabel)
+                val identity = buildList {
+                    runCatching { Elm327Protocol.mode09Ascii(command("0902"), 0x02) }.getOrNull()?.let { add("VIN informado pela ECU (Mode 09): $it") }
+                    runCatching { Elm327Protocol.mode09Ascii(command("0904"), 0x04) }.getOrNull()?.let { add("CAL ID informado pela ECU: $it") }
+                    runCatching { Elm327Protocol.mode09Ascii(command("090A"), 0x0A) }.getOrNull()?.let { add("Identificação da ECU: $it") }
+                }
+                val vehicleNotes = selectedVehicle?.let { FreemontKnowledge.report(it, selectedVehicleYear) }.orEmpty()
+                val report = buildString {
+                    append(genericReport)
+                    if (identity.isNotEmpty()) {
+                        append("\\nIDENTIFICAÇÃO LIDA DIRETAMENTE DA ECU\\n")
+                        identity.forEach { append("$it\\n") }
+                    } else {
+                        append("\\nIdentificação VIN/CAL ID: ECU não forneceu dados pelo Mode 09 ou adaptador não suportou a consulta.\\n")
+                    }
+                    if (vehicleNotes.isNotBlank()) append("\\n$vehicleNotes")
+                }
                 val saved = runCatching {
                     val dir = File(filesDir, "diagnostics").apply { mkdirs() }
                     val file = File(dir, "scan-${System.currentTimeMillis()}.txt")
