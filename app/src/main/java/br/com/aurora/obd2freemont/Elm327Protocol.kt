@@ -2,7 +2,30 @@ package br.com.aurora.obd2freemont
 
 /** Pure OBD-II response parsing, independent from Android UI and Bluetooth. */
 internal object Elm327Protocol {
-    data class Dtc(val code: String, val description: String)
+    enum class DtcFamily { POWERTRAIN, BODY, CHASSIS, NETWORK }
+    enum class DtcOrigin { GENERIC_OBD, MANUFACTURER_SPECIFIC }
+    data class Dtc(
+        val code: String,
+        val description: String,
+        val family: DtcFamily = classifyFamily(code),
+        val origin: DtcOrigin = classifyOrigin(code)
+    )
+
+    fun classifyFamily(code: String): DtcFamily = when (code.uppercase().firstOrNull()) {
+        'P' -> DtcFamily.POWERTRAIN
+        'B' -> DtcFamily.BODY
+        'C' -> DtcFamily.CHASSIS
+        'U' -> DtcFamily.NETWORK
+        else -> DtcFamily.POWERTRAIN
+    }
+
+    /** Conservative classification: P0xxx is generic powertrain; others need OEM validation. */
+    fun classifyOrigin(code: String): DtcOrigin {
+        val normalized = code.uppercase()
+        if (!normalized.matches(Regex("[PCBU][0-9A-F]{4}"))) return DtcOrigin.MANUFACTURER_SPECIFIC
+        return if (normalized.startsWith("P0")) DtcOrigin.GENERIC_OBD
+        else DtcOrigin.MANUFACTURER_SPECIFIC
+    }
 
     private val descriptions = mapOf(
         "P0300" to "Falhas aleatórias de combustão detectadas",
