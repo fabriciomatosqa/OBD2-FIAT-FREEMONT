@@ -1,0 +1,58 @@
+package br.com.aurora.obd2freemont
+
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Compares only DTCs present in locally saved diagnostic reports. */
+internal object HealthHistory {
+    data class Snapshot(val timestamp: Long, val report: String)
+    data class Recurrence(
+        val code: String,
+        val occurrences: Int,
+        val firstSeen: String,
+        val lastSeen: String
+    )
+    data class Analysis(
+        val totalScans: Int,
+        val recurringCodes: List<Recurrence>,
+        val latestCodes: Set<String>,
+        val previousCodes: Set<String>,
+        val newCodes: List<String>,
+        val clearedSincePrevious: List<String>,
+        val persistentCodes: List<String>,
+        val latestDate: String
+    )
+
+    private val dtcPattern = Regex("\\b[PCBU][0-9A-F]{4}\\b")
+    private val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR"))
+
+    fun analyze(input: List<Snapshot>): Analysis {
+        val scans = input.sortedByDescending { it.timestamp }
+        val codeSets = scans.map { dtcPattern.findAll(it.report.uppercase()).map { match -> match.value }.toSet() }
+        val allCodes = codeSets.flatten().toSet()
+        val recurring = allCodes.mapNotNull { code ->
+            val occurrences = scans.indices.filter { code in codeSets[it] }
+            if (occurrences.size < 2) return@mapNotNull null
+            Recurrence(
+                code = code,
+                occurrences = occurrences.size,
+                firstSeen = dateFormat.format(Date(scans[occurrences.last()].timestamp)),
+                lastSeen = dateFormat.format(Date(scans[occurrences.first()].timestamp))
+            )
+        }.sortedWith(compareByDescending<Recurrence> { it.occurrences }.thenBy { it.code })
+
+        val latest = codeSets.firstOrNull().orEmpty()
+        val previous = codeSets.getOrNull(1).orEmpty()
+        return Analysis(
+            totalScans = scans.size,
+            recurringCodes = recurring,
+            latestCodes = latest,
+            previousCodes = previous,
+            newCodes = (latest - previous).sorted(),
+            clearedSincePrevious = (previous - latest).sorted(),
+            persistentCodes = (latest intersect previous).sorted(),
+            latestDate = scans.firstOrNull()?.let { dateFormat.format(Date(it.timestamp)) } ?: "indisponível"
+        )
+    }
+}
