@@ -5,6 +5,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Elm327ProtocolTest {
+    @Test fun classifiesDtcFamiliesAndOriginsConservatively() {
+        assertEquals(Elm327Protocol.DtcFamily.POWERTRAIN, Elm327Protocol.classifyFamily("P0301"))
+        assertEquals(Elm327Protocol.DtcFamily.CHASSIS, Elm327Protocol.classifyFamily("C1234"))
+        assertEquals(Elm327Protocol.DtcFamily.BODY, Elm327Protocol.classifyFamily("B1000"))
+        assertEquals(Elm327Protocol.DtcFamily.NETWORK, Elm327Protocol.classifyFamily("U0100"))
+        assertEquals(Elm327Protocol.DtcOrigin.GENERIC_OBD, Elm327Protocol.classifyOrigin("P0301"))
+        assertEquals(Elm327Protocol.DtcOrigin.MANUFACTURER_SPECIFIC, Elm327Protocol.classifyOrigin("P1A00"))
+        assertEquals(Elm327Protocol.DtcOrigin.MANUFACTURER_SPECIFIC, Elm327Protocol.classifyOrigin("C1234"))
+    }
+
     @Test fun parsesPidWithCommandEcho() {
         assertEquals(listOf(0x1A, 0xF8), Elm327Protocol.payload("010C\r41 0C 1A F8>", "410C", 2))
     }
