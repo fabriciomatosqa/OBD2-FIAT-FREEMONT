@@ -1238,6 +1238,10 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
                 val timing = if (logResult) readPid(0x0E) else ""
                 val moduleVoltage = readPid(0x42)
                 val readiness = if (logResult) readPid(0x01) else ""
+                val oilTemp = if (logResult) readPid(0x5C) else ""
+                val ambientTemp = if (logResult) readPid(0x46) else ""
+                val fuelPressure = if (logResult) readPid(0x0A) else ""
+                val fuelRate = if (logResult) readPid(0x5E) else ""
                 runOnUiThread {
                     setMetric("RPM", decodeRpm(rpm))
                     setMetric("Temperatura", decodeCoolant(coolant))
@@ -1260,6 +1264,10 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
                     append("Avanço de ignição: ${decodeTiming(timing)}\n")
                     append("Tensão do módulo: ${decodeModuleVoltage(moduleVoltage)}\n")
                     append("Tensão do adaptador: $voltage\n")
+                    append("Temperatura do óleo do motor: ${decodeTemperature(oilTemp, "415C")}\n")
+                    append("Temperatura ambiente: ${decodeTemperature(ambientTemp, "4146")}\n")
+                    append("Pressão absoluta de combustível: ${decodeFuelPressure(fuelPressure)}\n")
+                    append("Consumo instantâneo de combustível (PID): ${decodeFuelRate(fuelRate)}\n")
                     append("Readiness / monitores de emissões: ${decodeReadiness(readiness)}\n\n")
                     append("PIDs dependem do suporte da ECU; ausência de resposta não confirma defeito.")
                 } else null
@@ -1314,6 +1322,16 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
     private fun decodeTiming(raw: String): String {
         val b = payload(raw, "410E", 1) ?: return unavailable(raw)
         return "%.1f°".format(b[0] / 2.0 - 64.0)
+    }
+
+    private fun decodeFuelPressure(raw: String): String {
+        val b = payload(raw, "410A", 1) ?: return unavailable(raw)
+        return "${b[0] * 3} kPa"
+    }
+
+    private fun decodeFuelRate(raw: String): String {
+        val b = payload(raw, "415E", 2) ?: return unavailable(raw)
+        return "%.2f L/h".format((b[0] * 256 + b[1]) / 20.0)
     }
 
     private fun decodeModuleVoltage(raw: String): String {
