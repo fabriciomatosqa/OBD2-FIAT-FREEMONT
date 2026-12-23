@@ -99,5 +99,5 @@ object VehicleFaultDatabase {
     )
 
     private val byCode = entries.associateBy { it.code }
-    fun find(code: String): FaultKnowledge? = byCode[code.uppercase()]
+    fun find(code: String): FaultKnowledge? = byCode[code.uppercase()] ?: TransmissionFaultDatabase.find(code)
 }
