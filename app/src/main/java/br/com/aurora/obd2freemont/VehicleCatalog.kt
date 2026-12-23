@@ -18,7 +18,7 @@ data class VehicleProfile(
  */
 object VehicleCatalog {
     val profiles = listOf(
-        VehicleProfile("Fiat", "Freemont", 2011..2016, "2.4 16V gasolina (EDG)", "Automático 4 marchas", "Brasil / América Latina", "Versões e calibrações podem variar por ano e acabamento. Confirme pelo VIN."),
+        VehicleProfile("Fiat", "Freemont", 2011..2016, "2.4 16V gasolina (EDG, 2.360 cm³, 172 cv)", "Automático 4 marchas (41TE/VLP)", "Brasil / América Latina", "Configuração brasileira 2.4 automática confirmada para a família 41TE/VLP. O módulo e a calibração exatos dependem do VIN e do acabamento."),
         VehicleProfile("Fiat", "Freemont", 2011..2016, "2.0 Multijet diesel 136 cv", "Manual 6 marchas", "Europa", "Aplicação europeia; não selecionar para veículo brasileiro sem confirmar VIN."),
         VehicleProfile("Fiat", "Freemont", 2011..2016, "2.0 Multijet diesel 140 cv", "Manual 6 marchas / Automático", "Europa", "Aplicação e transmissão variam por mercado."),
         VehicleProfile("Fiat", "Freemont", 2011..2016, "2.0 Multijet diesel 170 cv", "Manual 6 marchas / Automático", "Europa", "Aplicação e transmissão variam por mercado."),
