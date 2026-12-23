@@ -68,4 +68,24 @@ class Elm327ProtocolTest {
         assertTrue(0x05 in supported)
         assertTrue(0x0C in supported)
     }
+    @Test fun parsesMultipleMode09CalibrationRecords() {
+        val raw = "49 04 01 41 42 43 31 32 33 49 04 02 44 45 46 34 35 36"
+        assertEquals(listOf("ABC123", "DEF456"), Elm327Protocol.mode09AsciiRecords(raw, 0x04))
+    }
+
+    @Test fun parsesEcuNameAndCalibrationVerificationNumber() {
+        val name = "49 0A 01 45 43 4D 20 4D 4F 54 4F 52"
+        assertEquals(listOf("ECM MOTOR"), Elm327Protocol.mode09AsciiRecords(name, 0x0A))
+        val cvn = "49 06 01 12 34 AB CD"
+        assertEquals(listOf("1234ABCD"), Elm327Protocol.mode09HexRecords(cvn, 0x06))
+    }
+
+    @Test fun doesNotInventUnavailableEcuIdentity() {
+        val identity = Elm327Protocol.EcuIdentity()
+        assertTrue(identity.reportLines().any { it.contains("ECU que responde") })
+        assertTrue(identity.vin == null)
+        assertTrue(identity.calibrationIds.isEmpty())
+        assertTrue(identity.calibrationVerificationNumbers.isEmpty())
+    }
+
 }
