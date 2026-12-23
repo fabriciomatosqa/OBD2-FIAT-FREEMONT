@@ -1148,17 +1148,49 @@ class MainActivity : Activity() {
         val files = dir.listFiles()?.filter { it.isFile && it.name.startsWith("scan-") && it.name.endsWith(".txt") }
             ?.sortedByDescending { it.lastModified() }.orEmpty()
         if (files.isEmpty()) {
-            android.app.AlertDialog.Builder(this).setTitle("Histórico de diagnósticos")
-                .setMessage("Nenhum relatório salvo. Faça uma leitura de códigos no modo REAL para registrar o resultado.")
+            android.app.AlertDialog.Builder(this).setTitle("Saúde histórica do veículo")
+                .setMessage("Ainda não há histórico suficiente. Faça leituras reais em momentos diferentes para comparar falhas e identificar recorrências. Leituras de demonstração não entram no histórico.")
                 .setPositiveButton("Fechar", null).show()
             return
         }
-        android.app.AlertDialog.Builder(this).setTitle("Histórico de diagnósticos")
-            .setItems(files.map { it.name }.toTypedArray()) { _, index ->
-                val report = runCatching { files[index].readText() }.getOrElse { "Não foi possível ler o relatório." }
-                android.app.AlertDialog.Builder(this).setTitle(files[index].name)
-                    .setMessage(report).setPositiveButton("Fechar", null).show()
-            }.setNegativeButton("Voltar", null).show()
+        val snapshots = files.mapNotNull { file ->
+            runCatching { file.readText() }.getOrNull()?.let { HealthHistory.Snapshot(file.lastModified(), it) }
+        }
+        val analysis = HealthHistory.analyze(snapshots)
+        val summary = buildString {
+            append("LEITURAS REGISTRADAS: ${analysis.totalScans}\n")
+            append("FALHAS RECORRENTES: ${analysis.recurringCodes.size}\n\n")
+            if (analysis.recurringCodes.isEmpty()) append("Nenhum código apareceu em mais de uma leitura salva. Isso não significa, por si só, que todos os módulos estejam sem falhas.\n")
+            else {
+                append("RECORRÊNCIAS\n")
+                analysis.recurringCodes.forEach { item ->
+                    append("• ${item.code}: ${item.occurrences} de ${analysis.totalScans} leituras")
+                    append(" (primeira: ${item.firstSeen}; mais recente: ${item.lastSeen})\n")
+                }
+            }
+            if (analysis.latestCodes.isNotEmpty() || analysis.previousCodes.isNotEmpty()) {
+                append("\nCOMPARAÇÃO COM A LEITURA ANTERIOR\n")
+                append("Novos códigos: ${analysis.newCodes.joinToString().ifBlank { "nenhum" }}\n")
+                append("Não reapareceram: ${analysis.clearedSincePrevious.joinToString().ifBlank { "nenhum" }}\n")
+                append("Continuam presentes: ${analysis.persistentCodes.joinToString().ifBlank { "nenhum" }}\n")
+            }
+            append("\nÚltima leitura: ${analysis.latestDate}")
+            append("\n\nA comparação considera apenas códigos OBD registrados nos relatórios salvos. Não confirma reparo nem cobre módulos que o adaptador não conseguiu acessar.")
+        }
+        val labels = files.map { file ->
+            val date = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale("pt", "BR")).format(java.util.Date(file.lastModified()))
+            "$date • ${file.name}"
+        }.toTypedArray()
+        android.app.AlertDialog.Builder(this).setTitle("Saúde histórica do veículo")
+            .setMessage(summary)
+            .setPositiveButton("Ver leituras") { _, _ ->
+                android.app.AlertDialog.Builder(this).setTitle("Leituras salvas")
+                    .setItems(labels) { _, index ->
+                        val report = runCatching { files[index].readText() }.getOrElse { "Não foi possível ler o relatório." }
+                        android.app.AlertDialog.Builder(this).setTitle(labels[index])
+                            .setMessage(report).setPositiveButton("Fechar", null).show()
+                    }.setNegativeButton("Voltar", null).show()
+            }.setNegativeButton("Fechar", null).show()
     }
 
     private fun decodeDtc(raw: String): List<String> =
