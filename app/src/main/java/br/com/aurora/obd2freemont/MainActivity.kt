@@ -21,6 +21,9 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import androidx.core.view.WindowCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import android.widget.*
 import java.util.concurrent.Executors
 import java.security.MessageDigest
@@ -68,6 +71,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.rgb(10, 16, 28)
         window.navigationBarColor = Color.rgb(10, 16, 28)
         buildUi()
@@ -135,13 +139,12 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, 0, 0, dp(6))
         }
-        val logoMark = TextView(this).apply {
-            text = "A"; textSize = 29f; gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(12, 92, 175), 14, Color.rgb(43, 183, 255), 2)
+        val logoMark = ImageView(this).apply {
+            setImageResource(R.drawable.aurora_app_icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Símbolo oficial Aurora"
         }
-        header.addView(logoMark, LinearLayout.LayoutParams(dp(42), dp(42)))
+        header.addView(logoMark, LinearLayout.LayoutParams(dp(48), dp(48)))
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
         brand.addView(TextView(this).apply {
             text = "Aurora OBD2"; textSize = 21f
@@ -210,8 +213,17 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setShadowLayer(dp(4).toFloat(), 0f, 1f, Color.BLACK)
         })
+        val heroLogo = ImageView(this).apply {
+            setImageResource(R.drawable.aurora_app_icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            alpha = 0.96f
+            contentDescription = "Aurora OBD2"
+        }
+        hero.addView(heroLogo, FrameLayout.LayoutParams(dp(88), dp(88), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = dp(10)
+        })
         hero.addView(heroContent, FrameLayout.LayoutParams(-1, -1))
-        content.addView(hero, LinearLayout.LayoutParams(-1, 0, 1.4f).apply { topMargin = dp(8) })
+        content.addView(hero, LinearLayout.LayoutParams(-1, 0, 1.25f).apply { topMargin = dp(8) })
 
         content.addView(section("CENTRAL DE COMANDO", cyan).apply { setPadding(0, dp(8), 0, dp(3)) })
         fun homeTile(key: String, symbol: String, title: String, description: String, action: () -> Unit): LinearLayout {
@@ -228,15 +240,22 @@ class MainActivity : Activity() {
                 contentDescription = "$title. Atalho"
             }
             val iconBubble = FrameLayout(this).apply {
-                background = rounded(Color.rgb(10, 38, 76), 22, Color.rgb(0, 137, 255), 1)
-                elevation = dp(3).toFloat()
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(Color.rgb(17, 67, 125), Color.rgb(10, 24, 55), Color.rgb(37, 20, 82))
+                ).apply {
+                    cornerRadius = dp(20).toFloat()
+                    setStroke(dp(1), Color.rgb(35, 160, 255))
+                }
+                elevation = dp(7).toFloat()
             }
             iconBubble.addView(TextView(this).apply {
-                text = symbol; textSize = 24f; gravity = Gravity.CENTER
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setTextColor(Color.rgb(0, 174, 255))
+                text = symbol; textSize = 31f; gravity = Gravity.CENTER
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+                setTextColor(Color.rgb(82, 222, 255))
+                setShadowLayer(dp(8).toFloat(), 0f, 0f, Color.rgb(0, 145, 255))
             }, FrameLayout.LayoutParams(-1, -1))
-            tile.addView(iconBubble, LinearLayout.LayoutParams(dp(40), dp(40)))
+            tile.addView(iconBubble, LinearLayout.LayoutParams(dp(58), dp(58)))
             tile.addView(TextView(this).apply {
                 text = title; textSize = 12f; gravity = Gravity.CENTER
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -261,7 +280,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
             }
             row.addView(left, LinearLayout.LayoutParams(0, -1, 1f))
-            row.addView(right, LinearLayout.LayoutParams(0, dp(82), 1f))
+            row.addView(right, LinearLayout.LayoutParams(0, dp(104), 1f))
             content.addView(row, LinearLayout.LayoutParams(-1, 0, 0.65f).apply { bottomMargin = dp(2) })
         }
         homeRow(
@@ -486,10 +505,16 @@ class MainActivity : Activity() {
         // The update screen remains accessible from the settings dialog.
         (scroll.parent as? android.view.ViewGroup)?.removeView(scroll)
         scroll.removeView(content)
-        content.weightSum = 3.35f
+        content.weightSum = 4.0f
         homeContent = content
         navigationRoot = root
         setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(0, bars.top, 0, bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
         showHomePage(null)
     }
 
