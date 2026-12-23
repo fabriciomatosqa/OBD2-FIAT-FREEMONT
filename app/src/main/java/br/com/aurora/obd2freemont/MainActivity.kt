@@ -1087,7 +1087,7 @@ class MainActivity : Activity() {
 
     /** Consulta identificação padrão OBD-II. Só registra valores efetivamente devolvidos pela ECU. */
     private fun readEcuIdentity(): Elm327Protocol.EcuIdentity {
-        fun query(command: String): String = runCatching { command(command) }.getOrDefault("")
+        fun query(commandText: String): String = runCatching { command(commandText) }.getOrDefault("")
         val vin = Elm327Protocol.mode09AsciiRecords(query("0902"), 0x02).firstOrNull()
         val calibrationIds = Elm327Protocol.mode09AsciiRecords(query("0904"), 0x04)
         val cvns = Elm327Protocol.mode09HexRecords(query("0906"), 0x06)
