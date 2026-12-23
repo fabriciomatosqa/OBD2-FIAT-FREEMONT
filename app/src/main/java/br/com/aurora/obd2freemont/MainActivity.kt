@@ -125,7 +125,7 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
+            setPadding(dp(12), dp(6), dp(12), dp(7))
         }
         scroll.addView(content)
         val pageStarts = linkedMapOf<String, Int>()
@@ -177,72 +177,112 @@ class MainActivity : Activity() {
         }
         content.addView(headerLine, LinearLayout.LayoutParams(-1, dp(2)))
 
-        val hero = AuroraHeroView(this).apply {
-            contentDescription = "Aurora OBD2: carro, emblema Aurora e Central de Comando"
+        val hero = FrameLayout(this).apply {
+            background = rounded(Color.rgb(5, 15, 34), 20, Color.rgb(0, 153, 255), 1)
+            clipToOutline = true
         }
-        content.addView(hero, LinearLayout.LayoutParams(-1, 0, 1.05f).apply {
-            topMargin = dp(8); bottomMargin = dp(7)
+        val vehiclePhoto = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            imageAlpha = 224
+            colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
+                setSaturation(0.52f)
+                postConcat(android.graphics.ColorMatrix().apply { setScale(0.78f, 0.90f, 1.10f, 1f) })
+            })
+            contentDescription = "Fiat Freemont"
+            setImageResource(R.drawable.hero_freemont)
+        }
+        hero.addView(vehiclePhoto, FrameLayout.LayoutParams(-1, -1))
+        val heroShade = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(32, 3, 10, 25), Color.argb(20, 4, 16, 37), Color.argb(188, 4, 12, 27))
+            )
+        }
+        hero.addView(heroShade, FrameLayout.LayoutParams(-1, -1))
+        val heroContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.BOTTOM
+            setPadding(dp(12), dp(6), dp(12), dp(9))
+        }
+        heroContent.addView(TextView(this).apply {
+            text = "AURORA  •  OBD2"
+            textSize = 14f; gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setShadowLayer(dp(5).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+        })
+        hero.addView(heroContent, FrameLayout.LayoutParams(-1, -1))
+        content.addView(hero, LinearLayout.LayoutParams(-1, 0, 1.22f).apply {
+            topMargin = dp(7); bottomMargin = dp(5)
         })
 
-        fun homeTile(key: String, title: String, description: String, action: () -> Unit): LinearLayout {
+        content.addView(section("CENTRAL DE COMANDO", cyan).apply {
+            setPadding(0, dp(7), 0, dp(3))
+        })
+        fun homeTile(key: String, title: String, action: () -> Unit): LinearLayout {
             val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), dp(7), dp(6), dp(7))
-                background = android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.rgb(42,10,88),Color.rgb(5,18,43),Color.rgb(4,58,91))
-                ).apply { cornerRadius=dp(20).toFloat(); setStroke(dp(1),Color.rgb(0,174,255)) }
-                elevation=dp(5).toFloat(); isClickable=true; isFocusable=true
-                contentDescription="$title. $description. Atalho"
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(3), dp(2), dp(3), dp(2))
+                background = android.util.TypedValue().let { out ->
+                    theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, out, true)
+                    getDrawable(out.resourceId)
+                }
+                isClickable = true
+                isFocusable = true
+                contentDescription = "$title. Atalho"
             }
-            val bubble=FrameLayout(this).apply {
-                background=rounded(Color.rgb(5,25,63),40,Color.rgb(0,174,255),2)
-                addView(AuroraShortcutIcon(this@MainActivity,key),FrameLayout.LayoutParams(-1,-1))
+            val iconBubble = FrameLayout(this).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(Color.rgb(7, 27, 61))
+                    setStroke(dp(1), Color.rgb(0, 157, 255))
+                }
+                elevation = dp(5).toFloat()
+                addView(AuroraShortcutIcon(this@MainActivity, key), FrameLayout.LayoutParams(-1, -1))
             }
-            tile.addView(bubble,LinearLayout.LayoutParams(dp(48),dp(48)).apply{marginEnd=dp(7)})
-            val labels=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL}
-            labels.addView(TextView(this).apply{
-                text=title;textSize=12.5f;maxLines=2
-                typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
+            tile.addView(iconBubble, LinearLayout.LayoutParams(dp(54), dp(54)))
+            tile.addView(TextView(this).apply {
+                text = title; textSize = 12f; gravity = Gravity.CENTER
+                typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
                 setTextColor(Color.WHITE)
+                maxLines = 2
+                setPadding(dp(2), dp(4), dp(2), 0)
             })
-            labels.addView(TextView(this).apply{
-                text=description;textSize=9f;maxLines=2
-                setTextColor(Color.rgb(190,211,239));setPadding(0,dp(2),0,0)
-            })
-            tile.addView(labels,LinearLayout.LayoutParams(0,-2,1f))
-            tile.addView(TextView(this).apply{
-                text="›";textSize=30f;gravity=Gravity.CENTER;setTextColor(Color.rgb(0,205,255))
-                setShadowLayer(dp(7).toFloat(),0f,0f,Color.rgb(0,145,255))
-            },LinearLayout.LayoutParams(dp(20),-1))
-            tile.setOnClickListener{
+            tile.setOnClickListener {
                 tile.animate().cancel()
-                tile.animate().scaleX(.96f).scaleY(.96f).alpha(.82f).setDuration(75)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator()).withEndAction{
-                        tile.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150)
-                            .setInterpolator(android.view.animation.OvershootInterpolator(1.15f)).start()
+                tile.animate().scaleX(.93f).scaleY(.93f).alpha(.78f)
+                    .setDuration(85).setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .withEndAction {
+                        tile.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(145)
+                            .setInterpolator(android.view.animation.OvershootInterpolator(1.2f)).start()
                         action()
                     }.start()
             }
             return tile
         }
-        fun homeRow(left: View,right: View){
-            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
-            row.addView(left,LinearLayout.LayoutParams(0,-1,1f).apply{marginEnd=dp(5)})
-            row.addView(right,LinearLayout.LayoutParams(0,-1,1f).apply{marginStart=dp(5)})
-            content.addView(row,LinearLayout.LayoutParams(-1,0,.70f).apply{bottomMargin=dp(7)})
+        fun homeRow(left: View, right: View) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            row.addView(left, LinearLayout.LayoutParams(0, -1, 1f))
+            row.addView(right, LinearLayout.LayoutParams(0, -1, 1f))
+            content.addView(row, LinearLayout.LayoutParams(-1, 0, 0.64f).apply {
+                bottomMargin = dp(2)
+            })
         }
         homeRow(
-            homeTile("faults","Ler Falhas","Verifique os códigos de falha"){jumpToShortcut("faults")},
-            homeTile("clear","Apagar Falhas","Limpe os códigos de falha"){jumpToShortcut("faults")}
+            homeTile("faults", "Ler Falhas") { jumpToShortcut("faults") },
+            homeTile("clear", "Apagar Falhas") { jumpToShortcut("faults") }
         )
         homeRow(
-            homeTile("live","Dados em Tempo Real","Monitore os dados do veículo"){jumpToShortcut("live")},
-            homeTile("vehicle","Informações do Veículo","Conheça seu veículo"){jumpToShortcut("vehicle")}
+            homeTile("live", "Dados em Tempo Real") { jumpToShortcut("live") },
+            homeTile("vehicle", "Informações do Veículo") { jumpToShortcut("vehicle") }
         )
         homeRow(
-            homeTile("history","Histórico","Veja diagnósticos anteriores"){showDiagnosticHistory()},
-            homeTile("connection","Conexão OBD2","Conecte-se ao adaptador"){jumpToShortcut("connection")}
+            homeTile("history", "Histórico") { showDiagnosticHistory() },
+            homeTile("connection", "Conexão OBD2") { jumpToShortcut("connection") }
         )
 
         pageStarts["vehicle"] = content.childCount
@@ -454,7 +494,7 @@ class MainActivity : Activity() {
         // The update screen remains accessible from the settings dialog.
         (scroll.parent as? android.view.ViewGroup)?.removeView(scroll)
         scroll.removeView(content)
-        content.weightSum = 3.15f
+        content.weightSum = 3.14f
         homeContent = content
         navigationRoot = root
         setContentView(root)
