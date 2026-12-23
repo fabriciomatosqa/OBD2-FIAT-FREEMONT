@@ -1,0 +1,35 @@
+# Aurora OBD2 — Plano de cobertura completa em 10 fases
+
+## Princípio
+"Completo" significa cobertura documentada e validada por VIN/ano/motor/transmissão, módulo, interface e função. Não basta armazenar milhares de descrições. ECU sem resposta não será marcada como inexistente; códigos sem fonte confiável serão exibidos como desconhecidos, sem diagnóstico inventado.
+
+## Fases
+
+| Fase | Escopo | Entrega verificável |
+|---|---|---|
+| 1/10 | Auditoria, taxonomia DTC e qualidade da base | Classificação P/B/C/U, genérico x específico, matriz de lacunas e rastreabilidade. |
+| 2/10 | Catálogo SAE genérico completo/licenciado | Importação versionada de DTCs SAE, definições, estados e testes do parser. |
+| 3/10 | Catálogo OEM Fiat/FCA/Dodge/Chrysler | Códigos proprietários por módulo, motor, câmbio, ano, mercado e fonte OEM. |
+| 4/10 | Identificação e topologia eletrônica | VIN, ECU IDs, CAL ID/CVN, endereços CAN e descoberta de módulos. |
+| 5/10 | Motor/PCM avançado | DTCs, freeze-frame, dados ao vivo, readiness e testes por motor. |
+| 6/10 | Transmissão/TCM | Diagnóstico específico 40/41TE, 62TE e outras transmissões confirmadas por aplicação. |
+| 7/10 | Segurança e dinâmica | ABS/ESC, ORC/SRS, direção elétrica e AWD/DTCM; leitura primeiro, funções críticas validadas. |
+| 8/10 | Carroceria e conforto | BCM, painel, HVAC, TPMS, estacionamento, portas, RFH, multimídia e opcionais. |
+| 9/10 | Funções de serviço e relatórios | Limpeza por módulo, testes ativos, resets/calibrações somente com procedimentos oficiais. |
+| 10/10 | Validação, compatibilidade e lançamento | Matriz veículo × módulo × adaptador × função, testes reais, regressão e release estável. |
+
+## Critérios obrigatórios por DTC
+- Código original, módulo, estado e momento da leitura.
+- Definição, sintomas, causas e testes; nunca condenar componente apenas pelo código.
+- Aplicabilidade por VIN/ano/motor/transmissão/mercado e confiança.
+- Fonte rastreável e revisão.
+- Sem definição confiável: mostrar "código não catalogado" e preservar o código bruto.
+
+## Conclusão de cada fase
+Código e documentação commitados, testes automatizados e compilação REAL/DEMO aprovados; APK publicado quando houver alteração executável; validação em veículo real quando depender de hardware/ECU. Não marcar compatibilidade só porque um módulo aparece numa lista.
+
+## Fase 1/10 — escopo desta alteração
+- Taxonomia P/B/C/U e classificação conservadora da origem.
+- Política para não tratar códigos específicos de fabricante como definições genéricas.
+- Roadmap e inventário das limitações.
+- Próxima: catálogo SAE completo com licença e procedência verificadas.
