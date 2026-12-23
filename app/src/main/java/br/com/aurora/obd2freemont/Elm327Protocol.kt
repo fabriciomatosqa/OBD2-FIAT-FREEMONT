@@ -115,6 +115,18 @@ internal object Elm327Protocol {
         return chars.toString().trim().takeIf { it.isNotBlank() }
     }
 
+    /** Mode 02 freeze-frame payload; frame 00 is the first stored snapshot. */
+    fun mode02Payload(raw: String, pid: Int, count: Int): List<Int>? =
+        payload(raw, "42%02X00".format(pid), count)
+
+    fun decodeDtcPair(first: Int, second: Int): String? {
+        if (first == 0 && second == 0) return null
+        val family = listOf('P', 'C', 'B', 'U')[first ushr 6]
+        val digit2 = (first ushr 4) and 0x3
+        val digit3 = first and 0xF
+        return "$family$digit2${digit3.toString(16).uppercase()}${second.toString(16).uppercase().padStart(2, '0')}"
+    }
+
     fun isNoData(raw: String): Boolean = listOf("NO DATA", "UNABLE TO CONNECT", "CAN ERROR")
         .any { raw.contains(it, true) }
 }
