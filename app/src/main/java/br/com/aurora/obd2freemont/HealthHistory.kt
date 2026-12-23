@@ -42,6 +42,7 @@ internal object HealthHistory {
             )
         }.sortedWith(compareByDescending<Recurrence> { it.occurrences }.thenBy { it.code })
 
+        val hasPreviousScan = codeSets.size >= 2
         val latest = codeSets.firstOrNull().orEmpty()
         val previous = codeSets.getOrNull(1).orEmpty()
         return Analysis(
@@ -49,9 +50,9 @@ internal object HealthHistory {
             recurringCodes = recurring,
             latestCodes = latest,
             previousCodes = previous,
-            newCodes = (latest - previous).sorted(),
-            clearedSincePrevious = (previous - latest).sorted(),
-            persistentCodes = (latest intersect previous).sorted(),
+            newCodes = if (hasPreviousScan) (latest - previous).sorted() else emptyList(),
+            clearedSincePrevious = if (hasPreviousScan) (previous - latest).sorted() else emptyList(),
+            persistentCodes = if (hasPreviousScan) (latest intersect previous).sorted() else emptyList(),
             latestDate = scans.firstOrNull()?.let { dateFormat.format(Date(it.timestamp)) } ?: "indisponível"
         )
     }
