@@ -37,6 +37,12 @@ class Elm327ProtocolTest {
         assertTrue(Elm327Protocol.decodeDtcs("43 00 00 00 00", 3).isEmpty())
     }
 
+
+    @Test fun decodesVinFromMode09AsciiRecord() {
+        val raw = "49 02 01 57 50 30 5A 5A 5A 39 39 5A 54 53 33 39 33 30 31"
+        assertEquals("WP0ZZZ99ZTS39301", Elm327Protocol.mode09Ascii(raw, 0x02))
+    }
+
     @Test fun detectsSupportedPidBitmap() {
         val supported = Elm327Protocol.supportedPids("41 00 18 18 00 00", 0x00)
         assertTrue(0x04 in supported)
