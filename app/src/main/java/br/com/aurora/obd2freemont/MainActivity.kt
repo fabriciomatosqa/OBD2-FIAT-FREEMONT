@@ -139,11 +139,8 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, 0, 0, dp(6))
         }
-        val logoMark = ImageView(this).apply {
-            setImageResource(R.drawable.aurora_app_icon)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Símbolo oficial Aurora"
-        }
+        val logoMark = AuroraBrandMarkView(this)
+        logoMark.contentDescription = "Símbolo oficial Aurora"
         header.addView(logoMark, LinearLayout.LayoutParams(dp(48), dp(48)))
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
         brand.addView(TextView(this).apply {
@@ -154,7 +151,8 @@ class MainActivity : Activity() {
         brand.addView(TextView(this).apply { text = "DIAGNÓSTICO AUTOMOTIVO AVANÇADO"; textSize = 8f; letterSpacing = .10f; setTextColor(cyan) })
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val settings = TextView(this).apply {
-            text = "⚙"; textSize = 27f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            text = "⚙"; textSize = 23f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(8, 20, 45), 24, Color.rgb(0, 153, 255), 1)
             setOnClickListener {
                 android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("Configurações Aurora")
@@ -165,7 +163,8 @@ class MainActivity : Activity() {
         }
         header.addView(settings, LinearLayout.LayoutParams(dp(42), dp(48)))
         val info = TextView(this).apply {
-            text = "ⓘ"; textSize = 27f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            text = "ⓘ"; textSize = 23f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(8, 20, 45), 24, Color.rgb(0, 153, 255), 1)
             setOnClickListener { showAuroraHelp() }
         }
         header.addView(info, LinearLayout.LayoutParams(dp(42), dp(48)))
@@ -178,122 +177,72 @@ class MainActivity : Activity() {
         }
         content.addView(headerLine, LinearLayout.LayoutParams(-1, dp(2)))
 
-        val hero = FrameLayout(this).apply {
-            background = rounded(Color.rgb(5, 15, 34), 22, Color.rgb(27, 107, 190), 1)
-            clipToOutline = true
+        val hero = AuroraHeroView(this).apply {
+            contentDescription = "Aurora OBD2: carro, emblema Aurora e Central de Comando"
         }
-        val vehiclePhoto = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            imageAlpha = 185
-            colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
-                setSaturation(0.42f)
-                postConcat(android.graphics.ColorMatrix().apply { setScale(0.72f, 0.88f, 1.12f, 1f) })
-            })
-            contentDescription = "Fiat Freemont"
-            setImageResource(R.drawable.hero_freemont)
-        }
-        hero.addView(vehiclePhoto, FrameLayout.LayoutParams(-1, -1))
-        val heroShade = View(this).apply {
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(3, 10, 25), Color.argb(70, 4, 16, 37), Color.rgb(4, 12, 27))
-            )
-        }
-        hero.addView(heroShade, FrameLayout.LayoutParams(-1, -1))
-        // Keep the vehicle visible: a compact caption, not a stack of text over the photo.
-        val heroContent = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.BOTTOM
-            setPadding(dp(12), dp(6), dp(12), dp(8))
-        }
-        heroContent.addView(TextView(this).apply {
-            text = "AURORA  •  OBD2"
-            textSize = 15f; gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            setShadowLayer(dp(4).toFloat(), 0f, 1f, Color.BLACK)
+        content.addView(hero, LinearLayout.LayoutParams(-1, 0, 1.05f).apply {
+            topMargin = dp(8); bottomMargin = dp(7)
         })
-        val heroLogo = ImageView(this).apply {
-            setImageResource(R.drawable.aurora_app_icon)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            alpha = 0.96f
-            contentDescription = "Aurora OBD2"
-        }
-        hero.addView(heroLogo, FrameLayout.LayoutParams(dp(88), dp(88), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = dp(10)
-        })
-        hero.addView(heroContent, FrameLayout.LayoutParams(-1, -1))
-        content.addView(hero, LinearLayout.LayoutParams(-1, 0, 1.25f).apply { topMargin = dp(8) })
 
-        content.addView(section("CENTRAL DE COMANDO", cyan).apply { setPadding(0, dp(8), 0, dp(3)) })
-        fun homeTile(key: String, symbol: String, title: String, description: String, action: () -> Unit): LinearLayout {
+        fun homeTile(key: String, title: String, description: String, action: () -> Unit): LinearLayout {
             val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(3), dp(2), dp(3), dp(2))
-                background = android.util.TypedValue().let { out ->
-                    theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, out, true)
-                    getDrawable(out.resourceId)
-                }
-                isClickable = true
-                isFocusable = true
-                contentDescription = "$title. Atalho"
-            }
-            val iconBubble = FrameLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(7), dp(6), dp(7))
                 background = android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(Color.rgb(17, 67, 125), Color.rgb(10, 24, 55), Color.rgb(37, 20, 82))
-                ).apply {
-                    cornerRadius = dp(20).toFloat()
-                    setStroke(dp(1), Color.rgb(35, 160, 255))
-                }
-                elevation = dp(7).toFloat()
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.rgb(42,10,88),Color.rgb(5,18,43),Color.rgb(4,58,91))
+                ).apply { cornerRadius=dp(20).toFloat(); setStroke(dp(1),Color.rgb(0,174,255)) }
+                elevation=dp(5).toFloat(); isClickable=true; isFocusable=true
+                contentDescription="$title. $description. Atalho"
             }
-            iconBubble.addView(TextView(this).apply {
-                text = symbol; textSize = 31f; gravity = Gravity.CENTER
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-                setTextColor(Color.rgb(82, 222, 255))
-                setShadowLayer(dp(8).toFloat(), 0f, 0f, Color.rgb(0, 145, 255))
-            }, FrameLayout.LayoutParams(-1, -1))
-            tile.addView(iconBubble, LinearLayout.LayoutParams(dp(58), dp(58)))
-            tile.addView(TextView(this).apply {
-                text = title; textSize = 12f; gravity = Gravity.CENTER
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            val bubble=FrameLayout(this).apply {
+                background=rounded(Color.rgb(5,25,63),40,Color.rgb(0,174,255),2)
+                addView(AuroraShortcutIcon(this@MainActivity,key),FrameLayout.LayoutParams(-1,-1))
+            }
+            tile.addView(bubble,LinearLayout.LayoutParams(dp(48),dp(48)).apply{marginEnd=dp(7)})
+            val labels=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL}
+            labels.addView(TextView(this).apply{
+                text=title;textSize=12.5f;maxLines=2
+                typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
                 setTextColor(Color.WHITE)
-                setPadding(0, dp(3), 0, 0)
             })
-            tile.setOnClickListener {
+            labels.addView(TextView(this).apply{
+                text=description;textSize=9f;maxLines=2
+                setTextColor(Color.rgb(190,211,239));setPadding(0,dp(2),0,0)
+            })
+            tile.addView(labels,LinearLayout.LayoutParams(0,-2,1f))
+            tile.addView(TextView(this).apply{
+                text="›";textSize=30f;gravity=Gravity.CENTER;setTextColor(Color.rgb(0,205,255))
+                setShadowLayer(dp(7).toFloat(),0f,0f,Color.rgb(0,145,255))
+            },LinearLayout.LayoutParams(dp(20),-1))
+            tile.setOnClickListener{
                 tile.animate().cancel()
-                tile.animate().scaleX(.93f).scaleY(.93f).alpha(.78f)
-                    .setDuration(85).setInterpolator(android.view.animation.DecelerateInterpolator())
-                    .withEndAction {
-                        tile.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(145)
-                            .setInterpolator(android.view.animation.OvershootInterpolator(1.25f)).start()
+                tile.animate().scaleX(.96f).scaleY(.96f).alpha(.82f).setDuration(75)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator()).withEndAction{
+                        tile.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150)
+                            .setInterpolator(android.view.animation.OvershootInterpolator(1.15f)).start()
                         action()
                     }.start()
             }
             return tile
         }
-        fun homeRow(left: View, right: View) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-            }
-            row.addView(left, LinearLayout.LayoutParams(0, -1, 1f))
-            row.addView(right, LinearLayout.LayoutParams(0, dp(104), 1f))
-            content.addView(row, LinearLayout.LayoutParams(-1, 0, 0.65f).apply { bottomMargin = dp(2) })
+        fun homeRow(left: View,right: View){
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
+            row.addView(left,LinearLayout.LayoutParams(0,-1,1f).apply{marginEnd=dp(5)})
+            row.addView(right,LinearLayout.LayoutParams(0,-1,1f).apply{marginStart=dp(5)})
+            content.addView(row,LinearLayout.LayoutParams(-1,0,.70f).apply{bottomMargin=dp(7)})
         }
         homeRow(
-            homeTile("faults", "⌕", "Ler Falhas", "Códigos de defeito") { jumpToShortcut("faults") },
-            homeTile("clear", "▤", "Apagar Falhas", "Limpeza OBD-II") { jumpToShortcut("faults") }
+            homeTile("faults","Ler Falhas","Verifique os códigos de falha"){jumpToShortcut("faults")},
+            homeTile("clear","Apagar Falhas","Limpe os códigos de falha"){jumpToShortcut("faults")}
         )
         homeRow(
-            homeTile("live", "▥", "Dados em Tempo Real", "Monitoramento ao vivo") { jumpToShortcut("live") },
-            homeTile("vehicle", "⌖", "Informações do Veículo", "Marca, modelo e versão") { jumpToShortcut("vehicle") }
+            homeTile("live","Dados em Tempo Real","Monitore os dados do veículo"){jumpToShortcut("live")},
+            homeTile("vehicle","Informações do Veículo","Conheça seu veículo"){jumpToShortcut("vehicle")}
         )
         homeRow(
-            homeTile("history", "▣", "Histórico", "Relatórios anteriores") { showDiagnosticHistory() },
-            homeTile("connection", "ᛒ", "Conexão OBD2", "Adaptador Bluetooth") { jumpToShortcut("connection") }
+            homeTile("history","Histórico","Veja diagnósticos anteriores"){showDiagnosticHistory()},
+            homeTile("connection","Conexão OBD2","Conecte-se ao adaptador"){jumpToShortcut("connection")}
         )
 
         pageStarts["vehicle"] = content.childCount
@@ -505,7 +454,7 @@ class MainActivity : Activity() {
         // The update screen remains accessible from the settings dialog.
         (scroll.parent as? android.view.ViewGroup)?.removeView(scroll)
         scroll.removeView(content)
-        content.weightSum = 4.0f
+        content.weightSum = 3.15f
         homeContent = content
         navigationRoot = root
         setContentView(root)
@@ -1296,5 +1245,62 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
         closeConnection()
         executor.shutdownNow()
         super.onDestroy()
+    }
+}
+
+private class AuroraBrandMarkView(context: android.content.Context) : View(context) {
+    private val p=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(c:android.graphics.Canvas){
+        super.onDraw(c);val z=minOf(width,height).toFloat();val k=c.save()
+        c.translate((width-z)/2f,(height-z)/2f);c.scale(z/100f,z/100f)
+        val a=android.graphics.Path().apply{moveTo(50f,4f);lineTo(5f,92f);lineTo(95f,92f);close()}
+        p.shader=android.graphics.LinearGradient(5f,8f,95f,92f,intArrayOf(Color.rgb(119,45,255),Color.rgb(22,116,255),Color.rgb(35,239,218)),null,android.graphics.Shader.TileMode.CLAMP)
+        p.setShadowLayer(8f,0f,0f,Color.rgb(0,145,255));c.drawPath(a,p);p.clearShadowLayer();p.shader=null
+        p.color=Color.rgb(5,13,35)
+        c.drawPath(android.graphics.Path().apply{moveTo(50f,38f);lineTo(26f,82f);lineTo(50f,74f);lineTo(74f,82f);close()},p)
+        p.color=Color.rgb(25,205,233)
+        c.drawPath(android.graphics.Path().apply{moveTo(50f,38f);lineTo(50f,74f);lineTo(74f,82f);close()},p)
+        c.restoreToCount(k)
+    }
+}
+private class AuroraHeroView(context:android.content.Context):View(context){
+    private val p=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private fun neon(c:android.graphics.Canvas,color:Int,sw:Float,draw:(android.graphics.Canvas)->Unit){
+        p.color=color;p.strokeWidth=sw;p.style=android.graphics.Paint.Style.STROKE;p.strokeCap=android.graphics.Paint.Cap.ROUND;p.strokeJoin=android.graphics.Paint.Join.ROUND;p.setShadowLayer(7f,0f,0f,color);draw(c);p.clearShadowLayer()
+    }
+    override fun onDraw(c:android.graphics.Canvas){
+        super.onDraw(c);val k=c.save();c.scale(width/360f,height/190f)
+        p.shader=android.graphics.LinearGradient(0f,0f,360f,190f,intArrayOf(Color.rgb(8,5,30),Color.rgb(2,10,29),Color.rgb(2,31,55)),null,android.graphics.Shader.TileMode.CLAMP)
+        c.drawRoundRect(0f,0f,360f,190f,16f,16f,p);p.shader=null
+        neon(c,Color.rgb(132,34,255),3f){it.drawArc(24f,5f,335f,250f,190f,100f,false,p)}
+        neon(c,Color.rgb(0,187,255),3f){it.drawArc(24f,5f,335f,250f,250f,100f,false,p)}
+        p.style=android.graphics.Paint.Style.FILL;p.shader=android.graphics.LinearGradient(0f,62f,0f,151f,Color.rgb(18,34,64),Color.rgb(1,5,18),android.graphics.Shader.TileMode.CLAMP)
+        val car=android.graphics.Path().apply{moveTo(56f,132f);lineTo(66f,91f);lineTo(98f,65f);lineTo(143f,57f);lineTo(217f,57f);lineTo(262f,65f);lineTo(294f,91f);lineTo(304f,132f);lineTo(296f,151f);lineTo(64f,151f);close()}
+        c.drawPath(car,p);p.shader=null
+        neon(c,Color.rgb(0,170,255),2.5f){it.drawPath(android.graphics.Path().apply{moveTo(94f,91f);lineTo(112f,70f);lineTo(145f,63f);lineTo(215f,63f);lineTo(248f,70f);lineTo(266f,91f)},p)}
+        neon(c,Color.rgb(0,203,255),3f){it.drawLine(72f,111f,111f,118f,p);it.drawLine(249f,118f,288f,111f,p)}
+        p.color=Color.rgb(3,14,31);p.style=android.graphics.Paint.Style.FILL;c.drawRoundRect(78f,122f,282f,151f,10f,10f,p)
+        val mark=android.graphics.Path().apply{moveTo(180f,9f);lineTo(128f,111f);lineTo(232f,111f);close()}
+        p.shader=android.graphics.LinearGradient(128f,9f,232f,111f,intArrayOf(Color.rgb(190,92,255),Color.rgb(43,127,255),Color.rgb(34,235,220)),null,android.graphics.Shader.TileMode.CLAMP)
+        p.setShadowLayer(10f,0f,0f,Color.rgb(0,155,255));c.drawPath(mark,p);p.clearShadowLayer();p.shader=null
+        p.color=Color.rgb(4,13,34);c.drawPath(android.graphics.Path().apply{moveTo(180f,54f);lineTo(153f,104f);lineTo(180f,96f);lineTo(207f,104f);close()},p)
+        p.style=android.graphics.Paint.Style.FILL;p.typeface=android.graphics.Typeface.create("sans-serif-black",android.graphics.Typeface.BOLD);p.textAlign=android.graphics.Paint.Align.CENTER;p.textSize=28f;p.color=Color.WHITE;p.setShadowLayer(5f,0f,0f,Color.BLACK);c.drawText("AURORA",180f,137f,p)
+        p.textSize=39f;p.color=Color.rgb(225,240,255);c.drawText("OBD2",180f,171f,p);p.color=Color.rgb(34,207,255);p.textSize=8f;c.drawText("CENTRAL DE COMANDO",180f,185f,p);p.clearShadowLayer()
+        c.restoreToCount(k)
+    }
+}
+private class AuroraShortcutIcon(context:android.content.Context,private val kind:String):View(context){
+    private val p=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(37,205,255);style=android.graphics.Paint.Style.STROKE;strokeWidth=5f;strokeCap=android.graphics.Paint.Cap.ROUND;strokeJoin=android.graphics.Paint.Join.ROUND;setShadowLayer(5f,0f,0f,Color.rgb(0,135,255))}
+    override fun onDraw(c:android.graphics.Canvas){
+        super.onDraw(c);val z=minOf(width,height).toFloat();val k=c.save();c.translate((width-z)/2f,(height-z)/2f);c.scale(z/100f,z/100f)
+        when(kind){
+            "faults"->{c.drawCircle(42f,42f,22f,p);c.drawLine(59f,59f,81f,81f,p)}
+            "clear"->{c.drawLine(25f,29f,75f,29f,p);c.drawLine(39f,20f,61f,20f,p);c.drawLine(34f,35f,38f,79f,p);c.drawLine(66f,35f,62f,79f,p);c.drawLine(38f,79f,62f,79f,p);c.drawLine(46f,39f,46f,70f,p);c.drawLine(54f,39f,54f,70f,p)}
+            "live"->{c.drawLine(22f,80f,80f,80f,p);c.drawRect(27f,58f,38f,80f,p);c.drawRect(46f,42f,57f,80f,p);c.drawRect(65f,24f,76f,80f,p);c.drawLine(23f,47f,48f,29f,p);c.drawLine(48f,29f,65f,14f,p)}
+            "vehicle"->{val a=android.graphics.Path().apply{moveTo(16f,64f);lineTo(22f,47f);lineTo(34f,34f);lineTo(66f,34f);lineTo(78f,47f);lineTo(84f,64f);lineTo(82f,76f);lineTo(18f,76f);close()};c.drawPath(a,p);c.drawLine(31f,47f,69f,47f,p);c.drawLine(25f,58f,75f,58f,p);c.drawCircle(29f,74f,7f,p);c.drawCircle(71f,74f,7f,p)}
+            "history"->{c.drawArc(20f,18f,82f,82f,35f,295f,false,p);c.drawLine(20f,18f,20f,38f,p);c.drawLine(20f,18f,39f,18f,p);c.drawLine(51f,31f,51f,53f,p);c.drawLine(51f,53f,69f,63f,p)}
+            "connection"->{val a=android.graphics.Path().apply{moveTo(42f,16f);lineTo(68f,38f);lineTo(34f,67f);lineTo(58f,86f);lineTo(58f,14f);lineTo(34f,33f);lineTo(68f,62f);lineTo(42f,84f)};c.drawPath(a,p)}
+        }
+        c.restoreToCount(k)
     }
 }
