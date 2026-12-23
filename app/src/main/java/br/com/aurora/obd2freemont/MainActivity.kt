@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private lateinit var updateButton: Button
     private val devices = mutableListOf<BluetoothDevice>()
     private val metricViews = mutableMapOf<String, TextView>()
+    private val telemetryCharts = mutableMapOf<String, AuroraTelemetryChartView>()
     private var supportedPids: Set<Int> = emptySet()
     private var lastSavedDiagnostic: File? = null
     private val codes = linkedMapOf<String, String>()
@@ -478,6 +479,30 @@ class MainActivity : Activity() {
         metricRow("Carga" to "Motor", "MAP" to "kPa")
         content.addView(telemetry)
 
+        content.addView(section("GRÁFICOS AO VIVO", cyan).apply { setPadding(0, dp(25), 0, dp(8)) })
+        content.addView(TextView(this).apply {
+            text = "Amostras coletadas durante o monitoramento. A escala se ajusta às leituras; lacunas indicam parâmetros sem resposta da ECU."
+            textSize = 11f; setTextColor(Color.rgb(145, 163, 190)); setPadding(0, 0, 0, dp(8))
+        })
+        val chartContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        listOf(
+            Triple("RPM", "Rotação do motor", "rpm"),
+            Triple("Temperatura", "Temperatura do arrefecimento", "°C"),
+            Triple("Tensão ECU", "Tensão do módulo", "V"),
+            Triple("MAP", "Pressão absoluta do coletor", "kPa"),
+            Triple("Pressão combustível", "Pressão de combustível (PID)", "kPa")
+        ).forEach { (key, label, unit) ->
+            val chart = AuroraTelemetryChartView(this).apply {
+                configure(label, unit)
+                setBackgroundColor(Color.rgb(10, 18, 34))
+            }
+            telemetryCharts[key] = chart
+            chartContainer.addView(chart, LinearLayout.LayoutParams(-1, dp(158)).apply {
+                bottomMargin = dp(9)
+            })
+        }
+        content.addView(chartContainer)
+
         content.addView(section("RESULTADOS E LOG", cyan).apply { setPadding(0, dp(25), 0, dp(10)) })
         logEntries = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -681,6 +706,14 @@ class MainActivity : Activity() {
 
     private fun setMetric(key: String, value: String) {
         metricViews[key]?.text = value
+    }
+
+    private fun numericPayload(raw: String, marker: String, count: Int, decode: (List<Int>) -> Float): Float? =
+        payload(raw, marker, count)?.let { runCatching { decode(it) }.getOrNull() }
+
+    private fun updateTelemetryChart(key: String, value: Float?) {
+        if (value == null || !value.isFinite()) return
+        telemetryCharts[key]?.addSample(value)
     }
 
     private fun card(color: Int): LinearLayout = LinearLayout(this).apply {
@@ -1306,6 +1339,13 @@ class MainActivity : Activity() {
             setMetric("Tensão ECU", voltage)
             setMetric("Carga", "$load%")
             setMetric("MAP", "$map")
+            val fuelPressure = listOf(330, 345, 352, 360, 370).random()
+            setMetric("Pressão combustível", "$fuelPressure kPa")
+            updateTelemetryChart("RPM", rpm.toFloat())
+            updateTelemetryChart("Temperatura", coolant.toFloat())
+            updateTelemetryChart("Tensão ECU", voltage.removeSuffix(" V").toFloatOrNull() ?: 14.1f)
+            updateTelemetryChart("MAP", map.toFloat())
+            updateTelemetryChart("Pressão combustível", fuelPressure.toFloat())
             if (logResult) append("""SIMULAÇÃO • DADOS DO MOTOR
 RPM: $rpm rpm
 Temperatura do arrefecimento: $coolant °C
@@ -1335,16 +1375,16 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
                 val voltage = if (logResult) runCatching { command("ATRV") }.getOrDefault("sem resposta") else ""
                 val load = readPid(0x04)
                 val map = readPid(0x0B)
+                val moduleVoltage = readPid(0x42)
+                val fuelPressure = readPid(0x0A)
                 val intake = if (logResult) readPid(0x0F) else ""
                 val throttle = if (logResult) readPid(0x11) else ""
                 val shortTrim = if (logResult) readPid(0x06) else ""
                 val longTrim = if (logResult) readPid(0x07) else ""
                 val timing = if (logResult) readPid(0x0E) else ""
-                val moduleVoltage = readPid(0x42)
                 val readiness = if (logResult) readPid(0x01) else ""
                 val oilTemp = if (logResult) readPid(0x5C) else ""
                 val ambientTemp = if (logResult) readPid(0x46) else ""
-                val fuelPressure = if (logResult) readPid(0x0A) else ""
                 val fuelRate = if (logResult) readPid(0x5E) else ""
                 runOnUiThread {
                     setMetric("RPM", decodeRpm(rpm))
@@ -1353,6 +1393,12 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
                     setMetric("Tensão ECU", decodeModuleVoltage(moduleVoltage))
                     setMetric("Carga", decodePercent(load, "4104"))
                     setMetric("MAP", decodeMap(map))
+                    setMetric("Pressão combustível", decodeFuelPressure(fuelPressure))
+                    updateTelemetryChart("RPM", numericPayload(rpm, "410C", 2) { (it[0] * 256 + it[1]) / 4f })
+                    updateTelemetryChart("Temperatura", numericPayload(coolant, "4105", 1) { (it[0] - 40).toFloat() })
+                    updateTelemetryChart("Tensão ECU", numericPayload(moduleVoltage, "4142", 2) { (it[0] * 256 + it[1]) / 1000f })
+                    updateTelemetryChart("MAP", numericPayload(map, "410B", 1) { it[0].toFloat() })
+                    updateTelemetryChart("Pressão combustível", numericPayload(fuelPressure, "410A", 1) { (it[0] * 3).toFloat() })
                 }
                 val report = if (logResult) buildString {
                     append("DADOS DO MOTOR • OBD-II\n")
@@ -1544,4 +1590,92 @@ private class AuroraShortcutIcon(context:android.content.Context,private val kin
         }
         c.restoreToCount(k)
     }
+}
+
+
+private class AuroraTelemetryChartView(context: android.content.Context) : View(context) {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val samples = ArrayDeque<Float>()
+    private var chartTitle = "Parâmetro"
+    private var chartUnit = ""
+    private var latest: Float? = null
+    private val gridColor = Color.rgb(38, 56, 83)
+    private val lineColor = Color.rgb(42, 205, 255)
+
+    fun configure(title: String, unit: String) {
+        chartTitle = title
+        chartUnit = unit
+        contentDescription = "Gráfico de $title"
+    }
+
+    fun addSample(value: Float) {
+        samples.addLast(value)
+        while (samples.size > 36) samples.removeFirst()
+        latest = value
+        postInvalidate()
+    }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val left = dp(13).toFloat()
+        val right = width - dp(12).toFloat()
+        val top = dp(43).toFloat()
+        val bottom = height - dp(18).toFloat()
+        paint.style = android.graphics.Paint.Style.FILL
+        paint.color = Color.rgb(205, 222, 244)
+        paint.textSize = dp(11).toFloat()
+        paint.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+        canvas.drawText(chartTitle.uppercase(), left, dp(20).toFloat(), paint)
+        paint.color = Color.rgb(72, 220, 255)
+        paint.textSize = dp(16).toFloat()
+        val valueText = latest?.let { String.format(java.util.Locale.US, "%.1f %s", it, chartUnit) } ?: "Aguardando dados"
+        canvas.drawText(valueText, left, dp(38).toFloat(), paint)
+
+        paint.color = gridColor
+        paint.strokeWidth = dp(1).toFloat()
+        for (i in 0..3) {
+            val y = top + (bottom - top) * i / 3f
+            canvas.drawLine(left, y, right, y, paint)
+        }
+        if (samples.size < 2) {
+            paint.color = Color.rgb(120, 143, 174)
+            paint.textSize = dp(10).toFloat()
+            canvas.drawText(if (samples.isEmpty()) "Inicie o monitoramento para coletar amostras" else "Coletando amostras…", left, (top + bottom) / 2f, paint)
+            return
+        }
+        val values = samples.toList()
+        var minValue = values.minOrNull() ?: 0f
+        var maxValue = values.maxOrNull() ?: 1f
+        if (maxValue - minValue < 0.01f) {
+            minValue -= 1f
+            maxValue += 1f
+        } else {
+            val padding = (maxValue - minValue) * 0.15f
+            minValue -= padding
+            maxValue += padding
+        }
+        val path = android.graphics.Path()
+        values.forEachIndexed { index, value ->
+            val x = left + (right - left) * index / (values.size - 1).toFloat()
+            val y = bottom - ((value - minValue) / (maxValue - minValue)) * (bottom - top)
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        paint.color = lineColor
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.strokeWidth = dp(2).toFloat()
+        paint.strokeCap = android.graphics.Paint.Cap.ROUND
+        paint.strokeJoin = android.graphics.Paint.Join.ROUND
+        canvas.drawPath(path, paint)
+        paint.style = android.graphics.Paint.Style.FILL
+        val lastX = right
+        val lastY = bottom - ((values.last() - minValue) / (maxValue - minValue)) * (bottom - top)
+        paint.color = Color.WHITE
+        canvas.drawCircle(lastX, lastY, dp(3).toFloat(), paint)
+        paint.color = Color.rgb(120, 143, 174)
+        paint.textSize = dp(9).toFloat()
+        paint.typeface = android.graphics.Typeface.DEFAULT
+        canvas.drawText(String.format(java.util.Locale.US, "%.1f", minValue), right - dp(40), bottom + dp(13).toFloat(), paint)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
