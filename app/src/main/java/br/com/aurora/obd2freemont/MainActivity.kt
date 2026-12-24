@@ -288,6 +288,11 @@ class MainActivity : Activity() {
             homeTile("connection", "Conexão OBD2") { jumpToShortcut("connection") }
         )
 
+        homeRow(
+            homeTile("fca", "Diagnóstico FCA") { showFcaDiagnosticCenter() },
+            homeTile("maintenance", "Central de manutenção") { showMaintenanceCenter() }
+        )
+
         pageStarts["vehicle"] = content.childCount
         content.addView(section("SELECIONE SEU VEÍCULO", cyan).apply { setPadding(0, dp(23), 0, dp(10)) })
         val selector = card(surface)
@@ -590,6 +595,159 @@ class MainActivity : Activity() {
         }
         ViewCompat.requestApplyInsets(root)
         showHomePage(null)
+    }
+
+    private fun showFcaDiagnosticCenter() {
+        val profile = selectedVehicle
+        if (profile == null) {
+            android.app.AlertDialog.Builder(this).setTitle("Diagnóstico avançado FCA")
+                .setMessage("Selecione primeiro Fiat Freemont ou Dodge Journey e o ano/motor correspondentes.")
+                .setPositiveButton("Fechar", null).show()
+            return
+        }
+        val results = FcaDiagnosticCatalog.evaluate(
+            supportedPids, obdClient.isConnected && !BuildConfig.DEMO_MODE,
+            profile.brand, profile.model
+        )
+        val text = buildString {
+            append("MATRIZ DE MÓDULOS • " + profile.brand + " " + profile.model + " • " + (selectedVehicleYear ?: "ano não definido") + "\n")
+            append("Motor: " + profile.engine + "\nCâmbio: " + profile.transmission + "\n\n")
+            if (BuildConfig.DEMO_MODE) append("MODO DEMONSTRAÇÃO: nenhum módulo foi consultado no veículo real.\n\n")
+            results.forEach { item ->
+                val state = when (item.state) {
+                    FcaDiagnosticCatalog.State.GENERIC_OBD_CONFIRMED -> "CONFIRMADO • OBD-II GENÉRICO"
+                    FcaDiagnosticCatalog.State.NOT_SCANNED -> "NÃO VARRIDO"
+                    FcaDiagnosticCatalog.State.NOT_IMPLEMENTED -> "FORA DA APLICAÇÃO SELECIONADA"
+                }
+                append(state + "\n" + item.module.name + " (" + item.module.id + ")\n")
+                append(item.module.function + "\nAcesso: " + item.module.access + "\n")
+                append(item.observation + "\nSegurança: " + item.module.safety + "\n\n")
+            }
+            append("IMPORTANTE\nEsta versão ainda não executa varredura FCA endereçada de TCM, ABS, SRS, BCM e demais módulos. Não envia comandos especulativos à rede CAN. A próxima etapa de cobertura exige interface compatível, documentação de protocolo e validação por VIN/ano/motor/câmbio. Um módulo não varrido não deve ser considerado ausente ou defeituoso.")
+        }
+        val view = TextView(this).apply {
+            this.text = text; textSize = 12f; setTextColor(Color.WHITE)
+            setPadding(dp(18), dp(12), dp(18), dp(12)); setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        val scroll = ScrollView(this).apply { addView(view) }
+        android.app.AlertDialog.Builder(this).setTitle("Diagnóstico avançado FCA")
+            .setView(scroll).setPositiveButton("Entendi", null).show()
+    }
+
+    private fun showMaintenanceCenter() {
+        val dir = File(filesDir, "diagnostics")
+        val scans = dir.listFiles()?.filter { it.isFile && it.name.startsWith("scan-") && it.name.endsWith(".txt") }
+            ?.sortedByDescending { it.lastModified() }.orEmpty()
+        val snapshots = scans.mapNotNull { file ->
+            runCatching { HealthHistory.Snapshot(file.lastModified(), file.readText()) }.getOrNull()
+        }
+        val analysis = HealthHistory.analyze(snapshots)
+        val recordsFile = File(filesDir, "maintenance/records.txt")
+        val records = AuroraMaintenanceCenter.load(recordsFile)
+        val odoFile = File(filesDir, "maintenance/current-odometer.txt")
+        val currentKm = runCatching { odoFile.readText().trim().toLongOrNull() }.getOrNull()
+        val reminders = AuroraMaintenanceCenter.reminders(records, currentKm, System.currentTimeMillis())
+        val summary = buildString {
+            append("SAÚDE DO VEÍCULO\n")
+            append("Leituras salvas: " + analysis.totalScans + "\nFalhas recorrentes: " + analysis.recurringCodes.size + "\n")
+            append("Última leitura: " + analysis.latestDate + "\n")
+            if (analysis.recurringCodes.isNotEmpty()) {
+                append("\nRECORRÊNCIAS\n")
+                analysis.recurringCodes.forEach { append("• " + it.code + " — " + it.occurrences + " ocorrências (última: " + it.lastSeen + ")\n") }
+            } else append("\nAinda não há falhas repetidas nas leituras salvas.\n")
+            if (analysis.latestCodes.isNotEmpty() || analysis.previousCodes.isNotEmpty()) {
+                append("\nCOMPARAÇÃO COM A LEITURA ANTERIOR\n")
+                append("Novos: " + analysis.newCodes.joinToString().ifBlank { "nenhum" } + "\n")
+                append("Não reapareceram: " + analysis.clearedSincePrevious.joinToString().ifBlank { "nenhum" } + "\n")
+                append("Persistentes: " + analysis.persistentCodes.joinToString().ifBlank { "nenhum" } + "\n")
+            }
+            append("\nMANUTENÇÕES REGISTRADAS: " + records.size + "\n")
+            if (records.isEmpty()) append("Nenhum serviço cadastrado ainda.\n")
+            records.take(12).forEach { r ->
+                val date = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).format(java.util.Date(r.timestamp))
+                append("• " + date + " — " + r.service + (r.odometerKm?.let { " • " + it + " km" } ?: "") + "\n")
+                if (r.details.isNotBlank()) append("  " + r.details + "\n")
+            }
+            append("\nALERTAS DE MANUTENÇÃO\n")
+            if (reminders.isEmpty()) append("Nenhum alerta calculável no momento. Cadastre a próxima quilometragem ou data de cada serviço.\n")
+            else reminders.forEach { append("• " + it + "\n") }
+            append("\nOs intervalos são definidos pelo usuário conforme manual, peça e condição de uso. A Aurora não inventa prazos universais. O histórico é armazenado localmente neste aparelho.")
+            append("\n\nObservação: o histórico de falhas analisa somente os DTCs presentes nos relatórios OBD salvos; não representa varredura de todos os módulos.")
+        }
+        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
+        val odo = EditText(this).apply {
+            hint = "Odômetro atual em km"; inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(currentKm?.toString().orEmpty()); setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        layout.addView(TextView(this).apply { text = "QUILOMETRAGEM ATUAL (INFORMADA MANUALMENTE)"; textSize = 10f; setTextColor(Color.rgb(72,220,255)) })
+        layout.addView(odo)
+        layout.addView(TextView(this).apply {
+            text = summary; textSize = 12f; setTextColor(Color.WHITE); setPadding(0, dp(12), 0, dp(8)); setLineSpacing(dp(3).toFloat(), 1f)
+        })
+        val scroll = ScrollView(this).apply { addView(layout) }
+        val dialog = android.app.AlertDialog.Builder(this).setTitle("Central inteligente Aurora")
+            .setView(scroll).setPositiveButton("Salvar km e fechar", null)
+            .setNeutralButton("Registrar manutenção", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val km = odo.text.toString().trim().toLongOrNull()
+                if (odo.text.isNotBlank() && km == null) {
+                    odo.error = "Informe uma quilometragem válida"
+                    return@setOnClickListener
+                }
+                odoFile.parentFile?.mkdirs()
+                if (km == null) odoFile.delete() else odoFile.writeText(km.toString())
+                dialog.dismiss()
+                showMaintenanceCenter()
+            }
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                dialog.dismiss()
+                showAddMaintenanceRecord(recordsFile, records)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showAddMaintenanceRecord(file: File, existing: List<AuroraMaintenanceCenter.Record>) {
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+        fun field(hint: String, type: Int = android.text.InputType.TYPE_CLASS_TEXT): EditText {
+            return EditText(this).apply {
+                this.hint = hint; inputType = type; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+                form.addView(this, LinearLayout.LayoutParams(-1, dp(48)))
+            }
+        }
+        val service = field("Serviço realizado (ex.: óleo e filtro)")
+        val km = field("Quilometragem no serviço", android.text.InputType.TYPE_CLASS_NUMBER)
+        val details = field("Peças, marca, observações (opcional)")
+        val nextKm = field("Próxima revisão em km (opcional)", android.text.InputType.TYPE_CLASS_NUMBER)
+        val nextDate = field("Próxima revisão em data DD/MM/AAAA (opcional)")
+        val dialog = android.app.AlertDialog.Builder(this).setTitle("Registrar manutenção")
+            .setView(form).setNegativeButton("Cancelar", null).setPositiveButton("Salvar", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = service.text.toString().trim()
+                val odometer = km.text.toString().trim().toLongOrNull()
+                val nextOdometer = nextKm.text.toString().trim().toLongOrNull()
+                val dateText = nextDate.text.toString().trim()
+                val dueDate = if (dateText.isBlank()) null else runCatching {
+                    val fmt = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).apply { isLenient = false }
+                    fmt.parse(dateText)?.time
+                }.getOrNull()
+                when {
+                    name.isBlank() -> service.error = "Informe o serviço"
+                    km.text.isNotBlank() && odometer == null -> km.error = "Quilometragem inválida"
+                    nextKm.text.isNotBlank() && nextOdometer == null -> nextKm.error = "Quilometragem inválida"
+                    dateText.isNotBlank() && dueDate == null -> nextDate.error = "Use DD/MM/AAAA"
+                    else -> {
+                        val record = AuroraMaintenanceCenter.Record(System.currentTimeMillis(), odometer, name, details.text.toString().trim(), nextOdometer, dueDate)
+                        AuroraMaintenanceCenter.save(file, existing + record)
+                        dialog.dismiss()
+                        showMaintenanceCenter()
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun showSelectedVehicle() {
