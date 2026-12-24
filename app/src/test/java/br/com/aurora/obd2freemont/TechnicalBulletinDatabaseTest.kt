@@ -14,7 +14,7 @@ class TechnicalBulletinDatabaseTest {
         val found = TechnicalBulletinDatabase.matches(journey36,2012)
         assertTrue(found.any { it.id == "09-002-14 REV. B" })
         assertFalse(found.any { it.id == "18-006-13" })
-        assertFalse(found.any { it.id == "08-063-12" })
+        assertTrue(found.any { it.id == "08-063-12" })
     }
 
     @Test fun filtersV6OnlyBulletinFromJourney24() {
