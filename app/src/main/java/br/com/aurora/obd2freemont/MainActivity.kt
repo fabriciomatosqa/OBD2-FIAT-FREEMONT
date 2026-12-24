@@ -452,6 +452,9 @@ class MainActivity : Activity() {
         diagnostics.addView(makeButton("▤   Histórico de diagnósticos", false).apply {
             setOnClickListener { showDiagnosticHistory() }
         })
+        diagnostics.addView(makeButton("▣   Modo oficina • preparar relatório", true).apply {
+            setOnClickListener { showWorkshopMode() }
+        })
         diagnostics.visibility = View.VISIBLE
         content.addView(diagnostics)
         shortcutTargets["faults"] = readButton
@@ -1190,6 +1193,118 @@ class MainActivity : Activity() {
                 runOnUiThread { faultStatus.text = "● Erro na leitura"; faultResult.text = "Falha ao ler DTC: ${e.message}"; readButton.isEnabled = true; append("Falha ao ler DTC: ${e.message}") }
             }
         }
+    }
+
+    private fun showWorkshopMode() {
+        val dir = File(filesDir, "diagnostics")
+        val scans = dir.listFiles()?.filter { it.isFile && it.name.startsWith("scan-") && it.name.endsWith(".txt") }
+            ?.sortedByDescending { it.lastModified() }.orEmpty()
+        val sourceReport = scans.firstOrNull()?.let { file ->
+            runCatching { file.readText() }.getOrNull()
+        } ?: if (BuildConfig.DEMO_MODE && faultResult.text.isNotBlank() &&
+            !faultResult.text.startsWith("Nenhuma leitura")) faultResult.text else null
+        if (sourceReport == null) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Modo oficina")
+                .setMessage("Ainda não existe uma leitura para anexar. Faça primeiro uma leitura de falhas; depois volte aqui para montar o relatório.")
+                .setPositiveButton("Fechar", null).show()
+            return
+        }
+        val sourceFile = scans.firstOrNull()
+        val dateFormat = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss", java.util.Locale("pt", "BR"))
+        val sourceDate = sourceFile?.lastModified()?.let { dateFormat.format(java.util.Date(it)) } ?: "Demonstração"
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        fun field(label: String, hint: String, inputType: Int = android.text.InputType.TYPE_CLASS_TEXT): EditText {
+            form.addView(TextView(this).apply {
+                text = label
+                textSize = 11f
+                setTextColor(Color.rgb(72, 220, 255))
+                setPadding(0, dp(9), 0, dp(4))
+            })
+            return EditText(this).apply {
+                this.hint = hint
+                this.inputType = inputType
+                textSize = 14f
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.rgb(145, 163, 190))
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                background = rounded(Color.rgb(10, 17, 33), 10, Color.rgb(47, 65, 94), 1)
+                form.addView(this, LinearLayout.LayoutParams(-1, dp(46)))
+            }
+        }
+        val mileage = field("QUILOMETRAGEM (KM)", "Ex.: 145000", android.text.InputType.TYPE_CLASS_NUMBER)
+        val complaint = field("RECLAMAÇÃO DO CLIENTE", "Descreva o sintoma informado")
+        val service = field("SERVIÇO / INSPEÇÃO REALIZADA", "O que foi verificado ou executado?")
+        val notes = field("OBSERVAÇÕES DO MECÂNICO", "Medições, peças, recomendações...")
+        val technician = field("RESPONSÁVEL / OFICINA", "Nome do técnico ou oficina")
+        val scroll = ScrollView(this).apply { addView(form) }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Modo oficina • dados complementares")
+            .setMessage("Leitura selecionada: $sourceDate\nPreencha o que souber. Os campos podem ficar em branco.")
+            .setView(scroll)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Gerar e compartilhar", null)
+            .create().apply {
+                setOnShowListener {
+                    getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+                        val vehicle = selectedVehicle?.let {
+                            "${it.brand} ${it.model} • ${selectedVehicleYear ?: "ano não informado"} • ${it.engine} • ${it.transmission}"
+                        } ?: "Conforme identificação disponível na leitura original"
+                        val workshopReport = buildString {
+                            append("AURORA OBD2 | RELATÓRIO TÉCNICO PARA OFICINA\n")
+                            append("==================================================\n")
+                            append("Gerado em: ${dateFormat.format(java.util.Date())}\n")
+                            append("Leitura de origem: $sourceDate\n")
+                            append("Veículo selecionado no app: $vehicle\n")
+                            append("Quilometragem: ${mileage.text.toString().trim().ifBlank { "Não informada" }} km\n")
+                            append("Responsável / oficina: ${technician.text.toString().trim().ifBlank { "Não informado" }}\n")
+                            append("Tipo de relatório: ${if (BuildConfig.DEMO_MODE) "DEMONSTRAÇÃO — DADOS FICTÍCIOS" else "DIAGNÓSTICO OBD-II"}\n\n")
+                            append("1. RECLAMAÇÃO DO CLIENTE\n")
+                            append(complaint.text.toString().trim().ifBlank { "Não informada" })
+                            append("\n\n2. SERVIÇO / INSPEÇÃO REALIZADA\n")
+                            append(service.text.toString().trim().ifBlank { "Não informado" })
+                            append("\n\n3. OBSERVAÇÕES DO MECÂNICO\n")
+                            append(notes.text.toString().trim().ifBlank { "Nenhuma observação registrada" })
+                            append("\n\n4. RESULTADO TÉCNICO DA LEITURA\n")
+                            append("--------------------------------------------------\n")
+                            append(sourceReport.trim())
+                            append("\n\n==================================================\n")
+                            append("IMPORTANTE: este documento registra respostas recebidas pelo diagnóstico OBD-II. A ausência de um código não garante ausência de defeito; a cobertura depende do módulo, protocolo e adaptador. Códigos indicam condições detectadas e não substituem testes, medições e avaliação técnica. Apagar códigos não corrige a causa da falha.\n")
+                            if (BuildConfig.DEMO_MODE) append("\nATENÇÃO: esta cópia foi gerada em MODO DEMONSTRAÇÃO. Os dados de falhas são simulados e não devem ser usados para diagnóstico ou reparo de um veículo real.\n")
+                        }
+                        val output = runCatching {
+                            dir.mkdirs()
+                            File(dir, "oficina-$stamp.txt").apply { writeText(workshopReport) }
+                        }.getOrNull()
+                        if (output == null) {
+                            Toast.makeText(this@MainActivity, "Não foi possível criar o relatório.", Toast.LENGTH_LONG).show()
+                            return@setOnClickListener
+                        }
+                        dismiss()
+                        runCatching {
+                            val uri = FileProvider.getUriForFile(
+                                this@MainActivity,
+                                "${BuildConfig.APPLICATION_ID}.fileprovider",
+                                output
+                            )
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "Aurora OBD2 • Relatório técnico de oficina")
+                                putExtra(Intent.EXTRA_TEXT, "Segue o relatório técnico gerado pelo Aurora OBD2.\nArquivo: ${output.name}")
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivity(Intent.createChooser(send, "Compartilhar relatório da oficina"))
+                        }.onFailure {
+                            Toast.makeText(this@MainActivity, "Relatório salvo, mas não foi possível abrir o compartilhamento: ${it.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }.show()
     }
 
     private fun showDiagnosticHistory() {
