@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     private lateinit var logScroll: ScrollView
     private lateinit var deviceSpinner: Spinner
     private lateinit var connectButton: Button
+    private lateinit var compatibilityText: TextView
     private lateinit var readButton: Button
     private lateinit var liveButton: Button
     private lateinit var clearButton: Button
@@ -388,6 +389,18 @@ class MainActivity : Activity() {
         connection.addView(refresh)
         connectButton = makeButton("Conectar ao adaptador", true).apply { setOnClickListener { connectSelected() } }
         connection.addView(connectButton)
+        compatibilityText = TextView(this).apply {
+            text = if (BuildConfig.DEMO_MODE) {
+                "COMPATIBILIDADE • DEMONSTRAÇÃO\nNenhum adaptador foi testado. Os recursos exibidos nesta edição são simulados."
+            } else {
+                "COMPATIBILIDADE • aguardando conexão\nConecte o adaptador para testar identificação, protocolo e PIDs anunciados pela ECU."
+            }
+            textSize = 12f
+            setTextColor(Color.rgb(194, 207, 226))
+            setPadding(dp(10), dp(12), dp(10), dp(8))
+            background = rounded(Color.rgb(10, 18, 34), 12, Color.rgb(47, 65, 94), 1)
+        }
+        connection.addView(compatibilityText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
         if (BuildConfig.DEMO_MODE) {
             deviceSpinner.isEnabled = false
             refresh.isEnabled = false
@@ -1045,6 +1058,13 @@ class MainActivity : Activity() {
                         .getOrDefault(emptySet()).let { discovered.addAll(it) }
                 }
                 supportedPids = discovered
+                val adapterId = runCatching { command("ATI") }.getOrNull()
+                val protocolDescription = runCatching { command("ATDP") }.getOrNull()
+                val protocolNumber = runCatching { command("ATDPN") }.getOrNull()
+                val adapterVoltage = runCatching { command("ATRV") }.getOrNull()
+                val compatibility = AdapterCompatibility.from(
+                    adapterId, protocolDescription, protocolNumber, adapterVoltage, supportedPids
+                )
                 val ecuIdentity = readEcuIdentity()
                 lastEcuIdentity = ecuIdentity
                 runOnUiThread {
@@ -1059,7 +1079,9 @@ class MainActivity : Activity() {
                     append("Conexão estabelecida. Protocolo automático iniciado. " +
                         if (supportedPids.isEmpty()) "A ECU não informou os PIDs suportados; as leituras serão tentadas individualmente."
                         else "${supportedPids.size} PIDs suportados identificados.")
+                    compatibilityText.text = compatibility.reportLines().joinToString("\n")
                     append("\nIDENTIFICAÇÃO AUTOMÁTICA DA ECU\n" + ecuIdentity.reportLines().joinToString("\n"))
+                    append("\n" + compatibility.reportLines().joinToString("\n"))
                 }
             } catch (e: Exception) {
                 closeConnection()
@@ -1084,6 +1106,7 @@ class MainActivity : Activity() {
                 readButton.isEnabled = false
                 liveButton.isEnabled = false
                 clearButton.isEnabled = false
+                compatibilityText.text = "COMPATIBILIDADE • desconectado\nConecte o adaptador para executar uma nova avaliação."
             }
         }
     }
