@@ -444,6 +444,9 @@ class MainActivity : Activity() {
             setTextIsSelectable(true)
         }
         diagnostics.addView(faultResult)
+        diagnostics.addView(makeButton("◎   Iniciar diagnóstico guiado", true).apply {
+            setOnClickListener { startGuidedDiagnosis() }
+        })
         diagnostics.addView(clearButton)
         diagnostics.addView(TextView(this).apply {
             text = "Apagar não corrige a causa. Códigos permanentes podem permanecer até que o sistema valide o reparo."
@@ -1117,6 +1120,107 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread { append("Erro: ${e.message}"); if (cmd == "04") { faultStatus.text = "● Erro na limpeza"; faultResult.text = "Não foi possível confirmar a limpeza: ${e.message}" } }
             }
+        }
+    }
+
+    private fun startGuidedDiagnosis() {
+        val codesFound = Regex("\\b[PCBU][0-9A-F]{4}\\b")
+            .findAll(faultResult.text.toString().uppercase())
+            .map { it.value }
+            .distinct()
+            .toList()
+        if (codesFound.isEmpty()) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Diagnóstico guiado")
+                .setMessage("Faça uma leitura de falhas primeiro. O guia precisa de um código DTC para montar uma sequência de verificações.")
+                .setPositiveButton("Fechar", null).show()
+            return
+        }
+        fun openGuide(code: String) {
+            val plan = DiagnosticGuide.create(code)
+            val panel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(8), dp(20), dp(8))
+            }
+            val progress = TextView(this).apply {
+                textSize = 11f
+                setTextColor(Color.rgb(72, 220, 255))
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }
+            val heading = TextView(this).apply {
+                textSize = 17f
+                setTextColor(Color.WHITE)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setPadding(0, dp(10), 0, dp(8))
+            }
+            val instruction = TextView(this).apply {
+                textSize = 14f
+                setTextColor(Color.rgb(220, 230, 244))
+                setLineSpacing(dp(3).toFloat(), 1f)
+                setPadding(0, dp(4), 0, dp(12))
+            }
+            val expected = TextView(this).apply {
+                textSize = 13f
+                setTextColor(Color.rgb(145, 210, 255))
+                setLineSpacing(dp(2).toFloat(), 1f)
+                setPadding(0, dp(8), 0, dp(12))
+            }
+            val context = TextView(this).apply {
+                textSize = 11f
+                setTextColor(Color.rgb(255, 196, 112))
+                setLineSpacing(dp(2).toFloat(), 1f)
+                setPadding(0, dp(8), 0, dp(4))
+            }
+            panel.addView(progress)
+            panel.addView(heading)
+            panel.addView(instruction)
+            panel.addView(expected)
+            panel.addView(context)
+            val scroll = ScrollView(this).apply { addView(panel) }
+            var index = 0
+            val dialog = android.app.AlertDialog.Builder(this)
+                .setTitle("Aurora • Diagnóstico guiado")
+                .setView(scroll)
+                .setNegativeButton("Fechar", null)
+                .setNeutralButton("Anterior", null)
+                .setPositiveButton("Próxima etapa", null)
+                .create()
+            fun renderStep() {
+                val step = plan.steps[index]
+                progress.text = "ETAPA ${index + 1} DE ${plan.steps.size}  •  ${plan.code}"
+                heading.text = step.title
+                instruction.text = step.instruction
+                expected.text = "O QUE CONFERIR\n${step.expected}"
+                context.text = "DTC: ${plan.code} — ${plan.faultTitle}\nCausas possíveis (não confirmadas): ${plan.possibleCauses}\nAplicação: ${plan.applicability}\n\n${plan.replacementRule}"
+                dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).isEnabled = index > 0
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).text =
+                    if (index == plan.steps.lastIndex) "Concluir" else "Próxima etapa"
+                scroll.scrollTo(0, 0)
+            }
+            dialog.setOnShowListener {
+                dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                    if (index > 0) { index--; renderStep() }
+                }
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    if (index < plan.steps.lastIndex) {
+                        index++
+                        renderStep()
+                    } else {
+                        append("Diagnóstico guiado concluído para ${plan.code}. Registre as medições e evidências no Modo oficina; nenhuma peça foi indicada para troca sem confirmação.")
+                        dialog.dismiss()
+                    }
+                }
+                renderStep()
+            }
+            dialog.show()
+        }
+        if (codesFound.size == 1) {
+            openGuide(codesFound.first())
+        } else {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Escolha o código para investigar")
+                .setItems(codesFound.toTypedArray()) { _, which -> openGuide(codesFound[which]) }
+                .setNegativeButton("Cancelar", null).show()
         }
     }
 
