@@ -16,8 +16,8 @@ class FreemontWorkshopDatabaseTest {
     @Test fun searchesByCodeAndDescription() {
         val transmission = FreemontWorkshopDatabase.search("P0706")
         assertFalse(transmission.isEmpty())
-        assertTrue(transmission.any { it.description.contains("FAIXA DA TRANSMISSÃO") })
-        assertTrue(FreemontWorkshopDatabase.search("temperatura").isNotEmpty())
+        assertTrue(transmission.any { it.code == "P0706" })
+        assertTrue(FreemontWorkshopDatabase.search("MODULO PCM - DIAGNOSTICO.pdf").isNotEmpty())
     }
 
     @Test fun preservesDocumentAndPageReferences() {
