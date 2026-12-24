@@ -1251,9 +1251,7 @@ class MainActivity : Activity() {
                 setOnShowListener {
                     getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
-                        val vehicle = selectedVehicle?.let {
-                            "${it.brand} ${it.model} • ${selectedVehicleYear ?: "ano não informado"} • ${it.engine} • ${it.transmission}"
-                        } ?: "Conforme identificação disponível na leitura original"
+                        val vehicle = "Conforme veículo registrado no cabeçalho da leitura original"
                         val workshopReport = buildString {
                             append("AURORA OBD2 | RELATÓRIO TÉCNICO PARA OFICINA\n")
                             append("==================================================\n")
