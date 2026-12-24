@@ -46,3 +46,13 @@ Código e documentação commitados, testes automatizados e compilação REAL/DE
 - Permite registrar serviço, odômetro, observações e próxima revisão por quilometragem e/ou data.
 - Alertas são calculados somente com intervalos informados pelo usuário; não presume intervalo universal.
 - Dados e histórico ficam locais no aparelho nesta versão; não há sincronização em nuvem.
+
+
+## Biblioteca técnica Freemont 2.4 / 41TE — versão 0.0.36
+- Índice de 257 registros documentais (253 códigos distintos) extraídos de dois PDFs técnicos enviados pelo usuário.
+- 200 títulos DTC do documento "MODULO PCM - DIAGNOSTICO.pdf" e 57 do documento "DIAGNOSTICO MOTOR E CAMBIO.pdf".
+- Cada registro preserva o nome do PDF e a página PDF (1-based); duplicatas entre documentos são mantidas quando a fonte difere.
+- A interface permite pesquisar por código ou descrição e abrir a referência de origem.
+- O índice contém títulos DTC; não substitui a leitura das páginas de diagnóstico completas, diagramas, medições e testes.
+- A aplicação é limitada ao escopo descrito nos manuais e não comprova acesso do adaptador aos módulos.
+- Testes validam quantidade, formato dos códigos, busca e rastreabilidade das fontes.
