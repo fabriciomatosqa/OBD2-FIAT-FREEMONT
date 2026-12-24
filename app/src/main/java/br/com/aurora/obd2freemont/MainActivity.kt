@@ -698,7 +698,6 @@ class MainActivity : Activity() {
                 odoFile.parentFile?.mkdirs()
                 if (km == null) odoFile.delete() else odoFile.writeText(km.toString())
                 dialog.dismiss()
-                showMaintenanceCenter()
             }
             dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 dialog.dismiss()
