@@ -1,7 +1,8 @@
 package br.com.aurora.obd2freemont
 
 import java.io.File
-import java.util.Base64
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 /** Histórico local de serviços informado pelo usuário; não presume intervalos universais. */
 internal object AuroraMaintenanceCenter {
@@ -42,6 +43,6 @@ internal object AuroraMaintenanceCenter {
         }
     }
 
-    private fun encode(value: String): String = Base64.getEncoder().encodeToString(value.toByteArray(Charsets.UTF_8))
-    private fun decode(value: String): String = String(Base64.getDecoder().decode(value), Charsets.UTF_8)
+    private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
+    private fun decode(value: String): String = URLDecoder.decode(value, "UTF-8")
 }
