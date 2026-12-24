@@ -18,7 +18,7 @@ class DiagnosticGuideTest {
     @Test fun guidesTransmissionCodeWithoutTreatingP0700AsRootCause() {
         val plan = DiagnosticGuide.create("P0700")
         assertTrue(plan.faultTitle.contains("Solicitação"))
-        assertTrue(plan.steps.any { it.instruction.contains("Ler DTCs do TCM") })
+        assertTrue(plan.steps.any { it.instruction.contains("módulo da transmissão") })
         assertTrue(plan.replacementRule.contains("não condena"))
     }
 
