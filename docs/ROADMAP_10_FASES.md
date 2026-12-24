@@ -33,3 +33,16 @@ Código e documentação commitados, testes automatizados e compilação REAL/DE
 - Política para não tratar códigos específicos de fabricante como definições genéricas.
 - Roadmap e inventário das limitações.
 - Próxima: catálogo SAE completo com licença e procedência verificadas.
+
+
+## Fase 9/10 — diagnóstico avançado FCA (base implementada)
+- Catálogo inicial de PCM, TCM, ABS/ESC, ORC/SRS, BCM, EPS, DTCM/AWD, IPC, HVAC e TPM.
+- A tela diferencia resposta OBD-II genérica confirmada de módulos ainda não varridos.
+- Não envia endereços CAN, comandos proprietários ou rotinas de serviço sem protocolo e procedimento validados.
+- Cobertura real de módulos FCA depende de interface compatível, VIN, configuração e validação em veículo; a lista é referência, não prova de presença.
+
+## Fase 10/10 — central inteligente de manutenção (base implementada)
+- Consolida relatórios OBD salvos, recorrências, comparação entre leituras e registros de manutenção.
+- Permite registrar serviço, odômetro, observações e próxima revisão por quilometragem e/ou data.
+- Alertas são calculados somente com intervalos informados pelo usuário; não presume intervalo universal.
+- Dados e histórico ficam locais no aparelho nesta versão; não há sincronização em nuvem.
