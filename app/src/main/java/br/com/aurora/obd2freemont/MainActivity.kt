@@ -479,6 +479,9 @@ class MainActivity : Activity() {
         diagnostics.addView(makeButton("▤   Boletins técnicos compatíveis", false).apply {
             setOnClickListener { showTechnicalBulletins() }
         })
+        diagnostics.addView(makeButton("▣   Biblioteca técnica Freemont 2.4 / 41TE", false).apply {
+            setOnClickListener { showFreemontTechnicalLibrary() }
+        })
         diagnostics.visibility = View.VISIBLE
         content.addView(diagnostics)
         shortcutTargets["faults"] = readButton
@@ -1590,6 +1593,121 @@ class MainActivity : Activity() {
                     }
                 }
             }.show()
+    }
+
+    private fun showFreemontTechnicalLibrary() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        val scope = TextView(this).apply {
+            text = "BASE EXTRAÍDA DOS MANUAIS TÉCNICOS DA FREEMONT 2.4 16V DUAL VVT E DO CONJUNTO PCM / 41TE-GPEC. O índice contém 257 registros e 253 códigos distintos, com referência ao arquivo e à página PDF."
+            textSize = 11f
+            setTextColor(Color.rgb(190, 207, 229))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, 0, 0, dp(8))
+        }
+        val search = EditText(this).apply {
+            hint = "Pesquisar código ou descrição (ex.: P0706)"
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.rgb(145, 163, 190))
+            background = rounded(Color.rgb(10, 17, 33), 12, Color.rgb(47, 65, 94), 1)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val count = TextView(this).apply {
+            textSize = 11f
+            setTextColor(Color.rgb(72, 220, 255))
+            setPadding(0, dp(8), 0, dp(6))
+        }
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(scope)
+        panel.addView(search)
+        panel.addView(count)
+        panel.addView(results)
+        val scroll = ScrollView(this).apply { addView(panel) }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Aurora • Biblioteca técnica")
+            .setView(scroll)
+            .setPositiveButton("Fechar", null)
+            .create()
+
+        fun render(query: String) {
+            results.removeAllViews()
+            val filtered = FreemontWorkshopDatabase.search(query)
+            count.text = filtered.size.toString() + " registro(s) encontrado(s) • exibindo até 60"
+            if (filtered.isEmpty()) {
+                results.addView(TextView(this).apply {
+                    text = "Nenhum registro encontrado. Preserve o código bruto e confirme o manual correto para o veículo."
+                    textSize = 12f
+                    setTextColor(Color.WHITE)
+                    setPadding(0, dp(12), 0, dp(12))
+                })
+            }
+            filtered.take(60).forEach { item ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(11), dp(9), dp(11), dp(9))
+                    background = rounded(Color.rgb(17, 25, 44), 12, Color.rgb(47, 65, 94), 1)
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        android.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle(item.code)
+                            .setMessage(
+                                item.description + "\n\n" +
+                                "REFERÊNCIA: " + item.sourceFile + "\nPágina PDF: " + item.pdfPage + "\n" +
+                                "ESCOPO DOCUMENTAL: " + item.system + "\n\n" +
+                                "Esta tela mostra o título DTC indexado no manual. Consulte a página indicada para teoria de operação, condições de monitoramento, causas possíveis, testes e diagramas. A descrição isolada não confirma componente defeituoso e não autoriza substituição."
+                            )
+                            .setPositiveButton("Entendi", null)
+                            .show()
+                    }
+                }
+                row.addView(TextView(this).apply {
+                    text = item.code + "  •  " + item.system
+                    textSize = 10f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setTextColor(Color.rgb(72, 220, 255))
+                })
+                row.addView(TextView(this).apply {
+                    text = item.description
+                    textSize = 12f
+                    setTextColor(Color.WHITE)
+                    setPadding(0, dp(4), 0, dp(2))
+                })
+                row.addView(TextView(this).apply {
+                    text = item.sourceFile + " • PDF p. " + item.pdfPage + "  ›"
+                    textSize = 10f
+                    setTextColor(Color.rgb(145, 163, 190))
+                })
+                results.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+            }
+            if (filtered.size > 60) {
+                results.addView(TextView(this).apply {
+                    text = "Refine a busca para visualizar os demais registros."
+                    textSize = 11f
+                    setTextColor(Color.rgb(255, 196, 112))
+                    setPadding(0, dp(8), 0, dp(8))
+                })
+            }
+            if (filtered.isNotEmpty()) {
+                results.addView(TextView(this).apply {
+                    text = "ATENÇÃO: a documentação indexada é específica para a configuração indicada nos próprios manuais. Confirme VIN, ano, mercado, motor, transmissão e calibração. O índice não significa que o adaptador atual consiga acessar o módulo nem que todos os códigos sejam suportados pela ECU do seu veículo."
+                    textSize = 10f
+                    setTextColor(Color.rgb(255, 196, 112))
+                    setPadding(0, dp(10), 0, dp(12))
+                    setLineSpacing(dp(2).toFloat(), 1f)
+                })
+            }
+        }
+        render("")
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = render(s?.toString().orEmpty())
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
+        dialog.show()
     }
 
     private fun showTechnicalBulletins() {
