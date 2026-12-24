@@ -458,6 +458,9 @@ class MainActivity : Activity() {
         diagnostics.addView(makeButton("▣   Modo oficina • preparar relatório", true).apply {
             setOnClickListener { showWorkshopMode() }
         })
+        diagnostics.addView(makeButton("▤   Boletins técnicos compatíveis", false).apply {
+            setOnClickListener { showTechnicalBulletins() }
+        })
         diagnostics.visibility = View.VISIBLE
         content.addView(diagnostics)
         shortcutTargets["faults"] = readButton
@@ -1407,6 +1410,116 @@ class MainActivity : Activity() {
                     }
                 }
             }.show()
+    }
+
+    private fun showTechnicalBulletins() {
+        val profile = selectedVehicle
+        val year = selectedVehicleYear
+        val bulletins = TechnicalBulletinDatabase.matches(profile, year)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        val search = EditText(this).apply {
+            hint = "Buscar por sintoma, DTC ou número do boletim"
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.rgb(145, 163, 190))
+            background = rounded(Color.rgb(10, 17, 33), 12, Color.rgb(47, 65, 94), 1)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val resultCount = TextView(this).apply {
+            textSize = 11f
+            setTextColor(Color.rgb(72, 220, 255))
+            setPadding(0, dp(8), 0, dp(6))
+        }
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(search)
+        panel.addView(resultCount)
+        panel.addView(results)
+        val scroll = ScrollView(this).apply { addView(panel) }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Aurora • Banco de boletins técnicos")
+            .setView(scroll)
+            .setPositiveButton("Fechar", null)
+            .create()
+
+        fun render(query: String) {
+            results.removeAllViews()
+            val filtered = TechnicalBulletinDatabase.search(profile, year, query)
+            resultCount.text = if (profile == null || year == null) {
+                "Selecione marca, modelo e ano para filtrar a aplicação."
+            } else {
+                "${profile.brand} ${profile.model} • ${year} • ${filtered.size} boletim(ns) compatível(is)"
+            }
+            if (filtered.isEmpty()) {
+                results.addView(TextView(this).apply {
+                    text = if (bulletins.isEmpty()) {
+                        "Nenhum boletim desta base foi confirmado para a seleção atual. Isso não significa que não existam comunicados para o veículo. A base inicial contém documentos Dodge Journey e não transfere automaticamente aplicações para Fiat Freemont."
+                    } else "Nenhum resultado para essa busca."
+                    textSize = 13f
+                    setTextColor(Color.rgb(220, 230, 244))
+                    setPadding(0, dp(12), 0, dp(12))
+                })
+            }
+            filtered.forEach { item ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    background = rounded(Color.rgb(17, 25, 44), 14, Color.rgb(47, 65, 94), 1)
+                }
+                card.addView(TextView(this).apply {
+                    text = "${item.id} • ${item.date}  |  ${item.system}"
+                    textSize = 10f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setTextColor(Color.rgb(72, 220, 255))
+                })
+                card.addView(TextView(this).apply {
+                    text = item.title
+                    textSize = 15f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                    setPadding(0, dp(5), 0, dp(5))
+                })
+                card.addView(TextView(this).apply {
+                    text = "SINTOMA: ${item.symptom}\n\nAPLICAÇÃO: ${item.applicability}\n\nDTCs relacionados: ${item.dtcs.joinToString().ifBlank { "Não especificados no boletim" }}\n\nORIENTAÇÃO: ${item.action}"
+                    textSize = 12f
+                    setTextColor(Color.rgb(210, 222, 239))
+                    setLineSpacing(dp(2).toFloat(), 1f)
+                })
+                val source = TextView(this).apply {
+                    text = "↗  Abrir fonte: ${item.sourceLabel}"
+                    textSize = 12f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setTextColor(Color.rgb(100, 205, 255))
+                    setPadding(0, dp(10), 0, dp(2))
+                    setOnClickListener {
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.sourceUrl))) }
+                            .onFailure { Toast.makeText(this@MainActivity, "Não foi possível abrir a fonte.", Toast.LENGTH_SHORT).show() }
+                    }
+                }
+                card.addView(source)
+                results.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(9)
+                })
+            }
+            if (filtered.isNotEmpty()) {
+                results.addView(TextView(this).apply {
+                    text = "IMPORTANTE: o boletim é uma referência do fabricante, não uma confirmação de defeito nem autorização automática de reparo. Confirme VIN, data de fabricação, motor, transmissão, mercado, opcionais e revisões/substituições do documento. Boletins dos EUA podem não representar cobertura de garantia no Brasil."
+                    textSize = 11f
+                    setTextColor(Color.rgb(255, 196, 112))
+                    setPadding(0, dp(8), 0, dp(12))
+                })
+            }
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = render(s?.toString().orEmpty())
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
+        render("")
+        dialog.show()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
     }
 
     private fun showDiagnosticHistory() {
