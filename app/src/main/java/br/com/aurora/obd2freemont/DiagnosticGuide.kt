@@ -15,8 +15,9 @@ internal object DiagnosticGuide {
 
     fun create(code: String, profile: VehicleProfile? = null): Plan {
         val normalized = code.uppercase()
-        val manualEntry = if (profile?.brand.equals("Fiat", true) &&
-            profile?.model.equals("Freemont", true) &&
+        val manualEntry = if (profile != null &&
+            profile.brand.equals("Fiat", true) &&
+            profile.model.equals("Freemont", true) &&
             profile.engine.contains("2.4", true)) {
             FreemontWorkshopDatabase.search(normalized).firstOrNull()
         } else null
