@@ -1323,7 +1323,7 @@ class MainActivity : Activity() {
             return
         }
         fun openGuide(code: String) {
-            val plan = DiagnosticGuide.create(code)
+            val plan = DiagnosticGuide.create(code, selectedVehicle)
             val panel = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(20), dp(8), dp(20), dp(8))
@@ -1377,7 +1377,7 @@ class MainActivity : Activity() {
                 heading.text = step.title
                 instruction.text = step.instruction
                 expected.text = "O QUE CONFERIR\n${step.expected}"
-                context.text = "DTC: ${plan.code} — ${plan.faultTitle}\nCausas possíveis (não confirmadas): ${plan.possibleCauses}\nAplicação: ${plan.applicability}\n\n${plan.replacementRule}"
+                context.text = "DTC: ${plan.code} — ${plan.faultTitle}\nCausas possíveis (não confirmadas): ${plan.possibleCauses}\nAplicação: ${plan.applicability}" + (plan.sourceReference?.let { "\nReferência do manual: $it" } ?: "") + "\n\n${plan.replacementRule}"
                 dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).isEnabled = index > 0
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).text =
                     if (index == plan.steps.lastIndex) "Concluir" else "Próxima etapa"
