@@ -9,17 +9,25 @@ internal object DiagnosticGuide {
         val possibleCauses: String,
         val applicability: String,
         val steps: List<Step>,
-        val replacementRule: String
+        val replacementRule: String,
+        val sourceReference: String? = null
     )
 
-    fun create(code: String): Plan {
+    fun create(code: String, profile: VehicleProfile? = null): Plan {
         val normalized = code.uppercase()
+        val manualEntry = if (profile?.brand.equals("Fiat", true) &&
+            profile?.model.equals("Freemont", true) &&
+            profile.engine.contains("2.4", true)) {
+            FreemontWorkshopDatabase.search(normalized).firstOrNull()
+        } else null
         val knowledge = VehicleFaultDatabase.find(normalized) ?: TransmissionFaultDatabase.find(normalized)
-        val title = knowledge?.title ?: "Código sem procedimento específico cadastrado"
+        val title = manualEntry?.description ?: knowledge?.title ?: "Código sem procedimento específico cadastrado"
         val causes = knowledge?.possibleCauses
             ?: "A causa não pode ser determinada apenas pelo código. Consulte a definição OEM correspondente ao VIN."
         val checks = knowledge?.checks
-        val applicability = knowledge?.applicability
+        val applicability = if (manualEntry != null) {
+            "Título encontrado no manual técnico indexado para Freemont 2.4. Confirme ano, VIN, calibração e módulo emissor; consulte a referência antes dos testes."
+        } else knowledge?.applicability
             ?: "Código não validado na base local. Confirmar definição, módulo emissor e aplicação pelo VIN."
         val steps = buildList {
             add(Step(
@@ -77,7 +85,8 @@ internal object DiagnosticGuide {
             causes,
             applicability,
             steps,
-            "O código aponta uma condição detectada, não condena automaticamente uma peça. Não substituir componentes sem teste conclusivo e confirmação da aplicação pelo VIN."
+            "O código aponta uma condição detectada, não condena automaticamente uma peça. Não substituir componentes sem teste conclusivo e confirmação da aplicação pelo VIN.",
+            manualEntry?.let { it.sourceFile + " • PDF p. " + it.pdfPage }
         )
     }
 }
