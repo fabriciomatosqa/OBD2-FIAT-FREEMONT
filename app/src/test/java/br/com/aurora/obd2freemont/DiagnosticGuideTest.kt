@@ -28,4 +28,22 @@ class DiagnosticGuideTest {
         assertTrue(plan.applicability.contains("não validado"))
         assertTrue(plan.possibleCauses.contains("não pode ser determinada"))
     }
+
+    @Test fun freemont24GuidedDiagnosisCarriesWorkshopManualReference() {
+        val profile = VehicleCatalog.profiles.first {
+            it.brand == "Fiat" && it.model == "Freemont" && it.engine.contains("2.4")
+        }
+        val plan = DiagnosticGuide.create("P000A", profile)
+        assertTrue(plan.faultTitle.contains("POSIÇÃO DO EIXO DE COMANDO"))
+        assertTrue(plan.sourceReference?.contains("MODULO PCM - DIAGNOSTICO.pdf") == true)
+        assertTrue(plan.sourceReference?.contains("PDF p. 1") == true)
+    }
+
+    @Test fun otherVehiclesDoNotInheritFreemontManualApplicability() {
+        val profile = VehicleCatalog.profiles.first {
+            it.brand == "Dodge" && it.model == "Journey"
+        }
+        val plan = DiagnosticGuide.create("P000A", profile)
+        assertEquals(null, plan.sourceReference)
+    }
 }
