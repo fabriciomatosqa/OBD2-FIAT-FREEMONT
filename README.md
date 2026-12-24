@@ -75,3 +75,7 @@ Para publicar uma nova versão, incremente **versionCode** e **versionName** em 
 - Gráficos de parâmetros ao vivo e sessões gravadas.
 - Freeze frame e monitores de emissões com decodificação completa.
 - Pesquisa técnica de protocolos e módulos específicos da plataforma Fiat Freemont, sem enviar comandos não documentados.
+
+
+## Biblioteca técnica Freemont
+A partir da versão 0.0.36, o app inclui um índice pesquisável de títulos DTC extraídos dos manuais técnicos da Freemont 2.4 16V Dual VVT / conjunto PCM-41TE. Os resultados indicam o nome do documento e a página PDF. O índice não afirma que o ELM327 consiga acessar todos os módulos e não substitui os procedimentos completos do manual.
