@@ -1290,10 +1290,10 @@ class MainActivity : Activity() {
 
     private fun showTechnicalRecord(record: WorkshopLibraryV2.TechnicalRecord) {
         val sourceText = "Fonte: ${record.source.fileName} • PDF p. ${record.source.page}" +
-            if (record.source.revision.isNotBlank()) "\\nRevisão: ${record.source.revision}" else ""
+            if (record.source.revision.isNotBlank()) "\nRevisão: ${record.source.revision}" else ""
         android.app.AlertDialog.Builder(this)
             .setTitle(record.title)
-            .setMessage("${record.content}\\n\\nSistema: ${record.system}\\nComponente: ${record.component}\\nDTC: ${record.dtc.ifBlank { "—" }}\\n\\n$sourceText\\n\\n${WorkshopLibraryV2.sourceQuality(record)}\\n\\nAplicação: ${record.fitment.brand} ${record.fitment.model} ${record.fitment.engine} ${record.fitment.transmission}")
+            .setMessage("${record.content}\\n\\nSistema: ${record.system}\\nComponente: ${record.component}\\nDTC: ${record.dtc.ifBlank { "—" }}\n\n$sourceText\n\n${WorkshopLibraryV2.sourceQuality(record)}\\n\\nAplicação: ${record.fitment.brand} ${record.fitment.model} ${record.fitment.engine} ${record.fitment.transmission}")
             .setPositiveButton(if (record.verified) "Já revisado" else "Marcar como conferido") { _, _ ->
                 if (!record.verified) {
                     WorkshopLibraryV2.saveRecord(this, record.copy(verified = true))
@@ -1875,7 +1875,7 @@ class MainActivity : Activity() {
             val filtered = FreemontWorkshopDatabase.search(query)
             val extraRecords = WorkshopLibraryV2.search(this, query, profile = selectedVehicle, year = selectedVehicleYear)
             count.text = (filtered.size + extraRecords.size).toString() + " registro(s) encontrado(s) • DTC + biblioteca ampliada"
-            if (filtered.isEmpty()) {
+            if (filtered.isEmpty() && extraRecords.isEmpty()) {
                 results.addView(TextView(this).apply {
                     text = "Nenhum registro encontrado. Preserve o código bruto e confirme o manual correto para o veículo."
                     textSize = 12f
@@ -1955,7 +1955,7 @@ class MainActivity : Activity() {
                 })
                 results.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
             }
-            if (filtered.size > 60) {
+            if (filtered.size > 60 || extraRecords.size > 60) {
                 results.addView(TextView(this).apply {
                     text = "Refine a busca para visualizar os demais registros."
                     textSize = 11f
