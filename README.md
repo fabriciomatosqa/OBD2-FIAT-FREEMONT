@@ -82,3 +82,11 @@ A partir da versão 0.0.36, o app inclui um índice pesquisável de títulos DTC
 
 ## Perfil do adaptador ELM327 simples
 A versão 0.0.37 explicita os limites do adaptador Bluetooth ELM327 genérico: o anúncio de suporte a nove protocolos não comprova que todos estejam implementados no hardware nem que todos os módulos do veículo sejam acessíveis. A conexão registra o protocolo efetivamente selecionado pelo ELM (ATDP/ATDPN) e os PIDs anunciados pela ECU. A identificação ATI é autodeclarada e não autentica o chipset nem diferencia com segurança clones. O escopo confirmado continua sendo OBD-II genérico; ABS, SRS, TCM 41TE, BCM, testes ativos e codificações permanecem fora da cobertura desta versão.
+
+## Etapa 11 — Fundação de comunicação avançada FCA (0.0.38)
+- Mapeamento do protocolo efetivamente selecionado pelo ELM via ATDPN (CAN 11/29 bits, 500/250 kbit/s, KWP, ISO 9141 e J1850).
+- Matriz por módulo com separação explícita entre OBD-II genérico do PCM e endereços FCA proprietários ainda não validados.
+- Proteção para não gerar cabeçalho CAN a partir de endpoint ausente, não verificado ou fora da faixa.
+- Parser ISO-TP para Single Frame; First/Consecutive Frames são identificados como incompletos, sem fingir reassemblagem.
+- O único par 7E0/7E8 é identificado como OBD-II genérico do motor, não como endereço de diagnóstico ampliado FCA.
+- Nenhum comando proprietário é enviado nesta etapa. A validação dos endereços e da comunicação física por VIN/ano/mercado/ECU e interface continua pendente.
