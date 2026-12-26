@@ -44,6 +44,6 @@ class FcaCommunicationTest {
 
     @Test fun reportClearlySeparatesDemoAndRealConnection() {
         assertTrue(FcaCommunication.report("A6", false, true).first { it.startsWith("Conexão física") }.contains("DEMONSTRAÇÃO"))
-        assertTrue(FcaCommunication.report("A6", true, false).any { it.contains("nenhum comando proprietário especulativo") })
+        assertTrue(FcaCommunication.report("A6", true, false).any { it.contains("Nenhum comando proprietário especulativo") })
     }
 }
