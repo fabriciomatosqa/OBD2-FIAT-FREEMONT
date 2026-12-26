@@ -437,8 +437,7 @@ class MainActivity : Activity() {
                             faultResult.text = "Lista simulada limpa. Faça uma nova leitura."
                             append("SIMULAÇÃO: lista de falhas fictícias limpa. Nenhum veículo foi afetado.")
                          } else {
-                            lastSavedDiagnostic = null
-                            runCommand("04", "Solicitação de limpeza OBD-II genérica; faça nova leitura para verificar o resultado.")
+                            runCommand("04", "Solicitação de limpeza OBD-II genérica; o relatório anterior será preservado. Faça nova leitura para verificar o resultado.")
                         }
                     }
                     .show()
@@ -1308,8 +1307,8 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     append("$label\n$result")
                     if (cmd == "04") {
-                        faultStatus.text = if (result.contains("44")) "● Resposta de limpeza recebida" else "● Limpeza não confirmada"
-                        faultResult.text = "Resposta do adaptador: $result\nFaça nova leitura para verificar os códigos restantes."
+                        faultStatus.text = if (DiagnosticReport.isClearAcknowledged(result)) "● ECU confirmou a solicitação de limpeza" else "● Limpeza não confirmada / rejeitada"
+                        faultResult.text = "Resposta do adaptador: $result\n" + if (DiagnosticReport.isClearAcknowledged(result)) "Confirmação positiva recebida. Faça nova leitura: DTC permanentes podem continuar presentes." else "Não houve confirmação positiva; os códigos podem continuar presentes."
                     }
                 }
             } catch (e: Exception) {
@@ -1442,7 +1441,10 @@ class MainActivity : Activity() {
                 }
 
                 val vehicleLabel = selectedVehicle?.let { "${it.brand} ${it.model} ${selectedVehicleYear ?: "ano não informado"} • ${it.engine} • ${it.transmission}" } ?: "Veículo não selecionado"
-                val genericReport = DiagnosticReport.format(readings, vehicleLabel)
+                val obdStatus = runCatching {
+                    DiagnosticReport.parseObdStatus(command("0101"))
+                }.getOrNull()
+                val genericReport = DiagnosticReport.format(readings, vehicleLabel, obdStatus)
                 val freezeFrame = buildString {
                     fun frame(pid: Int, count: Int = 1): List<Int>? =
                         runCatching { Elm327Protocol.mode02Payload(command("02%02X00".format(pid)), pid, count) }.getOrNull()
