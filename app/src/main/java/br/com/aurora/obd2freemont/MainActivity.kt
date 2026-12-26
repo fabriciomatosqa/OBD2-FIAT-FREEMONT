@@ -354,7 +354,7 @@ class MainActivity : Activity() {
             setTextColor(cyan); setPadding(0, dp(4), 0, dp(4))
         })
         architecture.addView(TextView(this).apply {
-            text = "CAN-C / HS-CAN: pinos 6 e 14 do conector OBD.\\nCAN-IHS / MS-CAN: pinos 3 e 11.\\nAcesso à segunda rede exige interface compatível ou adaptador de cruzamento; o ELM327 padrão ligado apenas aos pinos 6/14 não faz uma varredura completa."
+            text = "CAN-C / HS-CAN: pinos 6 e 14 do conector OBD.\nCAN-IHS / MS-CAN: pinos 3 e 11.\nAcesso à segunda rede exige interface compatível ou adaptador de cruzamento; o ELM327 padrão ligado apenas aos pinos 6/14 não faz uma varredura completa."
             textSize = 11f; setTextColor(Color.WHITE); setLineSpacing(dp(2).toFloat(), 1f)
         })
         architecture.addView(TextView(this).apply {
@@ -364,7 +364,7 @@ class MainActivity : Activity() {
         })
         FreemontKnowledge.modules2012.forEach { module ->
             architecture.addView(TextView(this).apply {
-                text = "•  ${module.code} — ${module.name}\\n   ${module.description}"
+                text = "•  ${module.code} — ${module.name}\n   ${module.description}"
                 textSize = 11f; setTextColor(Color.rgb(213, 225, 241))
                 setPadding(dp(2), dp(4), 0, dp(4)); setLineSpacing(dp(1).toFloat(), 1f)
             })
@@ -627,14 +627,14 @@ class MainActivity : Activity() {
                 append(item.module.function + "\nAcesso: " + item.module.access + "\n")
                 append(item.observation + "\nSegurança: " + item.module.safety + "\n\n")
             }
-            append(FcaCommunication.report(activeElmProtocolNumber, obdClient.isConnected && !BuildConfig.DEMO_MODE, BuildConfig.DEMO_MODE).joinToString("\\n"))
-            append("\\nMATRIZ DE ENDEREÇAMENTO\\n")
+            append(FcaCommunication.report(activeElmProtocolNumber, obdClient.isConnected && !BuildConfig.DEMO_MODE, BuildConfig.DEMO_MODE).joinToString("\n"))
+            append("\nMATRIZ DE ENDEREÇAMENTO\n")
             FcaCommunication.accessMatrix().forEach { access ->
-                append(access.module.label + "\\n")
-                append(if (access.endpoint?.verified == true) "OBD-II genérico: 7E0 → 7E8\\n" else "Endereço físico: NÃO VALIDADO\\n")
-                append(access.explanation + "\\n\\n")
+                append(access.module.label + "\n")
+                append(if (access.endpoint?.verified == true) "OBD-II genérico: 7E0 → 7E8\n" else "Endereço físico: NÃO VALIDADO\n")
+                append(access.explanation + "\n\n")
             }
-            append("IMPORTANTE\\nNesta etapa foi implementada a fundação de protocolo, endereçamento seguro e parsing ISO-TP Single Frame. Não há varredura proprietária real dos módulos FCA. TCM, ABS, SRS, BCM e demais módulos continuam sem endereços validados e não recebem comandos. Um módulo não varrido não deve ser considerado ausente ou defeituoso.")
+            append("IMPORTANTE\nNesta etapa foi implementada a fundação de protocolo, endereçamento seguro e parsing ISO-TP Single Frame. Não há varredura proprietária real dos módulos FCA. TCM, ABS, SRS, BCM e demais módulos continuam sem endereços validados e não recebem comandos. Um módulo não varrido não deve ser considerado ausente ou defeituoso.")
         }
         val view = TextView(this).apply {
             this.text = text; textSize = 12f; setTextColor(Color.WHITE)
