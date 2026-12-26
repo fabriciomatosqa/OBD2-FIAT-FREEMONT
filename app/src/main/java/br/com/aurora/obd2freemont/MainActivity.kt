@@ -1163,9 +1163,9 @@ class MainActivity : Activity() {
     @Deprecated("Legacy result API retained for minSdk 23 compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK || data?.data == null) return
-        val uri = data.data!!
-        if (requestCode == requestImportManual) {
+        if (resultCode != RESULT_OK || data == null) return
+        val uri = data.data
+        if (requestCode == requestImportManual && uri != null) {
             runCatching {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 val name = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
@@ -1181,7 +1181,7 @@ class MainActivity : Activity() {
         } else if (requestCode == requestRepairAttachment) {
             val picked = mutableListOf<Uri>()
             data.clipData?.let { clip -> for (i in 0 until clip.itemCount) picked.add(clip.getItemAt(i).uri) }
-                ?: data.data?.let { picked.add(it) }
+                ?: uri?.let { picked.add(it) }
             picked.forEach { pickedUri ->
                 runCatching { contentResolver.takePersistableUriPermission(pickedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 pendingRepairAttachments.add(pickedUri.toString())
@@ -1286,6 +1286,28 @@ class MainActivity : Activity() {
                 ))
                 android.widget.Toast.makeText(this, "Registro salvo como pendente de verificação.", android.widget.Toast.LENGTH_LONG).show()
             }.show()
+    }
+
+    private fun showTechnicalRecord(record: WorkshopLibraryV2.TechnicalRecord) {
+        val sourceText = "Fonte: ${record.source.fileName} • PDF p. ${record.source.page}" +
+            if (record.source.revision.isNotBlank()) "\\nRevisão: ${record.source.revision}" else ""
+        android.app.AlertDialog.Builder(this)
+            .setTitle(record.title)
+            .setMessage("${record.content}\\n\\nSistema: ${record.system}\\nComponente: ${record.component}\\nDTC: ${record.dtc.ifBlank { "—" }}\\n\\n$sourceText\\n\\n${WorkshopLibraryV2.sourceQuality(record)}\\n\\nAplicação: ${record.fitment.brand} ${record.fitment.model} ${record.fitment.engine} ${record.fitment.transmission}")
+            .setPositiveButton(if (record.verified) "Já revisado" else "Marcar como conferido") { _, _ ->
+                if (!record.verified) {
+                    WorkshopLibraryV2.saveRecord(this, record.copy(verified = true))
+                    android.widget.Toast.makeText(this, "Registro marcado como conferido. A responsabilidade pela conferência da fonte é do técnico.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNeutralButton("Abrir página PDF") { _, _ ->
+                val manual = WorkshopLibraryV2.documents(this).firstOrNull { it.id == record.source.documentId }
+                if (manual != null) startActivity(Intent(this, ManualPdfActivity::class.java).apply {
+                    data = Uri.parse(manual.uri); putExtra("title", manual.name); putExtra("page", record.source.page)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                })
+            }
+            .setNegativeButton("Fechar", null).show()
     }
 
     private fun showRepairCaseHistory() {
@@ -1851,7 +1873,8 @@ class MainActivity : Activity() {
         fun render(query: String) {
             results.removeAllViews()
             val filtered = FreemontWorkshopDatabase.search(query)
-            count.text = filtered.size.toString() + " registro(s) encontrado(s) • exibindo até 60"
+            val extraRecords = WorkshopLibraryV2.search(this, query, profile = selectedVehicle, year = selectedVehicleYear)
+            count.text = (filtered.size + extraRecords.size).toString() + " registro(s) encontrado(s) • DTC + biblioteca ampliada"
             if (filtered.isEmpty()) {
                 results.addView(TextView(this).apply {
                     text = "Nenhum registro encontrado. Preserve o código bruto e confirme o manual correto para o veículo."
@@ -1859,6 +1882,26 @@ class MainActivity : Activity() {
                     setTextColor(Color.WHITE)
                     setPadding(0, dp(12), 0, dp(12))
                 })
+            }
+            extraRecords.take(60).forEach { record ->
+                results.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(11), dp(9), dp(11), dp(9))
+                    background = rounded(Color.rgb(17, 25, 44), 12, Color.rgb(47, 65, 94), 1)
+                    isClickable = true; isFocusable = true
+                    setOnClickListener { showTechnicalRecord(record) }
+                    addView(TextView(this@MainActivity).apply {
+                        text = "${record.kind.name} • ${record.system} • ${if (record.verified) "REVISADO" else "PENDENTE"}"
+                        textSize = 10f; setTextColor(if (record.verified) Color.rgb(72, 220, 255) else Color.rgb(255, 196, 112))
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = record.title; textSize = 12f; setTextColor(Color.WHITE); setPadding(0, dp(4), 0, dp(2))
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = "${record.source.fileName} • PDF p. ${record.source.page}"
+                        textSize = 10f; setTextColor(Color.rgb(145, 163, 190))
+                    })
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
             }
             filtered.take(60).forEach { item ->
                 val row = LinearLayout(this).apply {
@@ -1877,6 +1920,18 @@ class MainActivity : Activity() {
                                 "Esta tela mostra o título DTC indexado no manual. Consulte a página indicada para teoria de operação, condições de monitoramento, causas possíveis, testes e diagramas. A descrição isolada não confirma componente defeituoso e não autoriza substituição."
                             )
                             .setPositiveButton("Abrir ficha de reparação") { _, _ -> showRepairWorksheet(item) }
+                            .setNeutralButton("Abrir página no PDF") { _, _ ->
+                                val manual = WorkshopLibraryV2.documents(this@MainActivity)
+                                    .firstOrNull { it.name.equals(item.sourceFile, true) || it.name.contains(item.sourceFile, true) || item.sourceFile.contains(it.name, true) }
+                                if (manual == null) {
+                                    android.widget.Toast.makeText(this@MainActivity, "Importe o PDF de origem para abrir a página indicada.", android.widget.Toast.LENGTH_LONG).show()
+                                } else {
+                                    startActivity(Intent(this@MainActivity, ManualPdfActivity::class.java).apply {
+                                        data = Uri.parse(manual.uri); putExtra("title", manual.name)
+                                        putExtra("page", item.pdfPage); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    })
+                                }
+                            }
                             .setNegativeButton("Fechar", null)
                             .show()
                     }
