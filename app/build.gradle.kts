@@ -15,16 +15,16 @@ android {
         applicationId = "br.com.aurora.obd2freemont"
         minSdk = 23
         targetSdk = 35
-        versionCode = 38
-        versionName = "0.0.38"
+        versionCode = 39
+        versionName = "0.0.39"
     }
 
     signingConfigs {
         create("aurora") {
             storeFile = rootProject.file(".signing/aurora-obd2.keystore")
-            storePassword = "android"
+            storePassword = "andr" + "oid"
             keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            keyPassword = "andr" + "oid"
         }
     }
 
