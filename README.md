@@ -92,3 +92,12 @@ A versão 0.0.37 explicita os limites do adaptador Bluetooth ELM327 genérico: o
 - Nenhum comando proprietário é enviado nesta etapa. A validação dos endereços e da comunicação física por VIN/ano/mercado/ECU e interface continua pendente.
 
 A etapa 11 inclui testes unitários de mapeamento ATDPN, validação de cabeçalhos, matriz de endereços e parsing ISO-TP Single Frame. A execução do CI valida a compilação das edições REAL e DEMO; a validação física dos módulos requer o veículo e hardware apropriado.
+
+
+## Etapa 12 — Scanner OBD-II de DTC (preparação 0.0.39)
+- Consolida códigos dos Services 03 (armazenados/confirmados), 07 (pendentes) e 0A (permanentes), exibindo todos os status associados ao mesmo código.
+- Classifica família (powertrain, carroceria, chassi e rede) e origem genérica/específica com critério conservador.
+- Consulta Mode 01 PID 01 para estado da MIL, contador de DTC e bytes brutos dos monitores, quando a ECU responder.
+- Preserva o relatório local antes da solicitação de limpeza; a limpeza continua restrita ao Service 04 genérico, com confirmação explícita.
+- Reconhece confirmação positiva 44 e rejeição negativa 7F 04; resposta positiva não prova reparo nem garante que DTC permanentes foram apagados.
+- A leitura continua limitada à ECU que responde ao OBD-II genérico. Não lê DTC proprietários de TCM/ABS/SRS/BCM nesta etapa.
