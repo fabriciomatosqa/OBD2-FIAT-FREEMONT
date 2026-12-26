@@ -1671,7 +1671,8 @@ class MainActivity : Activity() {
                                 "ESCOPO DOCUMENTAL: " + item.system + "\n\n" +
                                 "Esta tela mostra o título DTC indexado no manual. Consulte a página indicada para teoria de operação, condições de monitoramento, causas possíveis, testes e diagramas. A descrição isolada não confirma componente defeituoso e não autoriza substituição."
                             )
-                            .setPositiveButton("Entendi", null)
+                            .setPositiveButton("Abrir ficha de reparação") { _, _ -> showRepairWorksheet(item) }
+                            .setNegativeButton("Fechar", null)
                             .show()
                     }
                 }
@@ -1718,6 +1719,97 @@ class MainActivity : Activity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = render(s?.toString().orEmpty())
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
+        dialog.show()
+    }
+
+    private fun showRepairWorksheet(entry: FreemontWorkshopDatabase.Entry) {
+        val vehicleDescription = selectedVehicle?.let {
+            "${it.brand} ${it.model} ${selectedVehicleYear ?: "ano não informado"} • ${it.engine} • ${it.transmission}"
+        } ?: "Veículo não identificado"
+        val procedure = RepairProcedureLibrary.forEntry(entry, vehicleDescription)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        val intro = TextView(this).apply {
+            text = procedure.title + "\\n" + procedure.system + "\\n\\nFONTE: " +
+                procedure.sourceFile + " • página PDF " + procedure.pdfPage +
+                "\\n\\n" + procedure.applicabilityWarning +
+                "\\n\\nA ficha organiza a investigação e coleta evidências. Ela não substitui o procedimento OEM completo; use a página indicada para obter pinagem, condições e valores de teste."
+            textSize = 11f
+            setTextColor(Color.rgb(190, 207, 229))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, 0, 0, dp(12))
+        }
+        panel.addView(intro)
+        val evidenceFields = linkedMapOf<String, EditText>()
+        procedure.steps.forEachIndexed { index, step ->
+            panel.addView(TextView(this).apply {
+                text = "${index + 1}. ${step.title}"
+                textSize = 13f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(72, 220, 255))
+                setPadding(0, dp(10), 0, dp(5))
+            })
+            panel.addView(TextView(this).apply {
+                text = step.instruction + "\\n\\nRegistrar: " + step.evidencePrompt
+                textSize = 11f
+                setTextColor(Color.rgb(205, 215, 231))
+                setLineSpacing(dp(2).toFloat(), 1f)
+            })
+            val field = EditText(this).apply {
+                hint = "Resultado / medição / evidência desta etapa"
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.rgb(145, 163, 190))
+                minLines = 2
+                gravity = android.view.Gravity.TOP
+                background = rounded(Color.rgb(10, 17, 33), 10, Color.rgb(47, 65, 94), 1)
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+            }
+            evidenceFields[step.id] = field
+            panel.addView(field, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(5)
+                bottomMargin = dp(8)
+            })
+        }
+        val scroll = ScrollView(this).apply { addView(panel) }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Aurora • Ficha de reparação ${entry.code}")
+            .setView(scroll)
+            .setNegativeButton("Fechar", null)
+            .setPositiveButton("Salvar ficha", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val report = buildString {
+                    append("AURORA • FICHA DE REPARAÇÃO\\n")
+                    append("DTC: ${procedure.code} — ${procedure.title}\\n")
+                    append("Sistema: ${procedure.system}\\n")
+                    append("Veículo: ${vehicleDescription}\\n")
+                    append("Fonte: ${procedure.sourceFile} • PDF p. ${procedure.pdfPage}\\n")
+                    append("Data: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}\\n\\n")
+                    append(procedure.applicabilityWarning + "\\n\\n")
+                    procedure.steps.forEachIndexed { index, step ->
+                        append("${index + 1}. ${step.title}\\n")
+                        append(step.instruction + "\\n")
+                        append("Evidência: " + (evidenceFields[step.id]?.text?.toString()?.trim().orEmpty().ifBlank { "Não registrada" }) + "\\n\\n")
+                    }
+                    append("NOTA: ficha de apoio; não contém valores/pinagem OEM inventados. Consultar o manual original e confirmar aplicação pelo VIN.\\n")
+                }
+                runCatching {
+                    val dir = File(filesDir, "repair-worksheets").apply { mkdirs() }
+                    val file = File(dir, "reparo-${entry.code}-${System.currentTimeMillis()}.txt")
+                    file.writeText(report)
+                    file
+                }.onSuccess { file ->
+                    append("Ficha de reparação salva localmente: ${file.name}")
+                    android.widget.Toast.makeText(this, "Ficha salva no histórico local", android.widget.Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                }.onFailure { error ->
+                    android.widget.Toast.makeText(this, "Falha ao salvar ficha: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         dialog.show()
     }
 
