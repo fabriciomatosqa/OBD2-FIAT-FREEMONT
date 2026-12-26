@@ -101,3 +101,11 @@ A etapa 11 inclui testes unitários de mapeamento ATDPN, validação de cabeçal
 - Preserva o relatório local antes da solicitação de limpeza; a limpeza continua restrita ao Service 04 genérico, com confirmação explícita.
 - Reconhece confirmação positiva 44 e rejeição negativa 7F 04; resposta positiva não prova reparo nem garante que DTC permanentes foram apagados.
 - A leitura continua limitada à ECU que responde ao OBD-II genérico. Não lê DTC proprietários de TCM/ABS/SRS/BCM nesta etapa.
+
+
+## Etapa 13 — Biblioteca de reparação (0.0.40)
+- Cada DTC do índice técnico Freemont pode abrir uma ficha de reparação vinculada ao documento e à página PDF de origem.
+- A ficha organiza oito fases: contexto, preservação do scan, confirmação da aplicação, inspeção visual, teste conforme manual OEM, isolamento da causa, registro do reparo e validação.
+- Cada fase possui campo para medições, resultados e evidências; fichas podem ser salvas localmente em `repair-worksheets/`.
+- O app não inventa pinagem, torque, tensão, resistência, pressão ou limites de teste. Esses dados devem ser copiados do procedimento OEM aplicável ao VIN.
+- O índice existente contém títulos DTC e referências de página; os PDFs completos e diagramas ainda precisam estar disponíveis no app para consulta embarcada. A ficha de trabalho não equivale à reprodução do procedimento completo.
