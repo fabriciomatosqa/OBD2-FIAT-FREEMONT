@@ -1,0 +1,38 @@
+package br.com.aurora.obd2freemont
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class WorkshopLibraryV2Test {
+    private val freemont = VehicleProfile("Fiat", "Freemont", 2011..2016,
+        "2.4 16V gasolina (EDG, 2.360 cm³, 172 cv)", "Automático 4 marchas (41TE/VLP)",
+        "Brasil / América Latina", "Configuração brasileira")
+
+    @Test fun fitmentRequiresMatchingVehicleAndYear() {
+        val fitment = WorkshopLibraryV2.Fitment(brand = "Fiat", model = "Freemont",
+            yearFrom = 2012, yearTo = 2014, engine = "2.4", transmission = "41TE")
+        assertTrue(fitment.matches(freemont, 2012))
+        assertFalse(fitment.matches(freemont, 2015))
+        assertFalse(fitment.matches(null, 2012))
+    }
+
+    @Test fun sourceReferenceMustBePresentToTreatSpecificationAsPublishable() {
+        val base = WorkshopLibraryV2.TechnicalRecord("id",
+            WorkshopLibraryV2.RecordKind.SPECIFICATION, "Resistência", "Valor copiado",
+            "Sensor", "Motor", "P0000", emptyList(),
+            WorkshopLibraryV2.Fitment(brand = "Fiat", model = "Freemont"),
+            WorkshopLibraryV2.SourceRef("doc", "manual.pdf", 12, "Rev A", "Conferido"), true)
+        assertTrue(WorkshopLibraryV2.isSafeToPublishValue(base))
+        assertFalse(WorkshopLibraryV2.isSafeToPublishValue(base.copy(verified = false)))
+        assertFalse(WorkshopLibraryV2.isSafeToPublishValue(base.copy(source = base.source.copy(page = 0))))
+        assertFalse(WorkshopLibraryV2.isSafeToPublishValue(base.copy(source = base.source.copy(fileName = ""))))
+    }
+
+    @Test fun procedureOrDiagramCannotBeMistakenForVerifiedSpecification() {
+        val record = WorkshopLibraryV2.TechnicalRecord("id",
+            WorkshopLibraryV2.RecordKind.DIAGRAM, "Conector", "Descrição", "ABS", "Chassi", "",
+            emptyList(), WorkshopLibraryV2.Fitment(),
+            WorkshopLibraryV2.SourceRef("doc", "manual.pdf", 22), true)
+        assertFalse(WorkshopLibraryV2.isSafeToPublishValue(record))
+    }
+}
