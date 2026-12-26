@@ -1732,10 +1732,10 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(8), dp(14), dp(8))
         }
         val intro = TextView(this).apply {
-            text = procedure.title + "\\n" + procedure.system + "\\n\\nFONTE: " +
+            text = procedure.title + "\n" + procedure.system + "\n\nFONTE: " +
                 procedure.sourceFile + " • página PDF " + procedure.pdfPage +
-                "\\n\\n" + procedure.applicabilityWarning +
-                "\\n\\nA ficha organiza a investigação e coleta evidências. Ela não substitui o procedimento OEM completo; use a página indicada para obter pinagem, condições e valores de teste."
+                "\n\n" + procedure.applicabilityWarning +
+                "\n\nA ficha organiza a investigação e coleta evidências. Ela não substitui o procedimento OEM completo; use a página indicada para obter pinagem, condições e valores de teste."
             textSize = 11f
             setTextColor(Color.rgb(190, 207, 229))
             setLineSpacing(dp(2).toFloat(), 1f)
@@ -1752,7 +1752,7 @@ class MainActivity : Activity() {
                 setPadding(0, dp(10), 0, dp(5))
             })
             panel.addView(TextView(this).apply {
-                text = step.instruction + "\\n\\nRegistrar: " + step.evidencePrompt
+                text = step.instruction + "\n\nRegistrar: " + step.evidencePrompt
                 textSize = 11f
                 setTextColor(Color.rgb(205, 215, 231))
                 setLineSpacing(dp(2).toFloat(), 1f)
@@ -1782,19 +1782,19 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val report = buildString {
-                    append("AURORA • FICHA DE REPARAÇÃO\\n")
-                    append("DTC: ${procedure.code} — ${procedure.title}\\n")
-                    append("Sistema: ${procedure.system}\\n")
-                    append("Veículo: ${vehicleDescription}\\n")
-                    append("Fonte: ${procedure.sourceFile} • PDF p. ${procedure.pdfPage}\\n")
-                    append("Data: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}\\n\\n")
-                    append(procedure.applicabilityWarning + "\\n\\n")
+                    append("AURORA • FICHA DE REPARAÇÃO\n")
+                    append("DTC: ${procedure.code} — ${procedure.title}\n")
+                    append("Sistema: ${procedure.system}\n")
+                    append("Veículo: ${vehicleDescription}\n")
+                    append("Fonte: ${procedure.sourceFile} • PDF p. ${procedure.pdfPage}\n")
+                    append("Data: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}\n\n")
+                    append(procedure.applicabilityWarning + "\n\n")
                     procedure.steps.forEachIndexed { index, step ->
-                        append("${index + 1}. ${step.title}\\n")
-                        append(step.instruction + "\\n")
-                        append("Evidência: " + (evidenceFields[step.id]?.text?.toString()?.trim().orEmpty().ifBlank { "Não registrada" }) + "\\n\\n")
+                        append("${index + 1}. ${step.title}\n")
+                        append(step.instruction + "\n")
+                        append("Evidência: " + (evidenceFields[step.id]?.text?.toString()?.trim().orEmpty().ifBlank { "Não registrada" }) + "\n\n")
                     }
-                    append("NOTA: ficha de apoio; não contém valores/pinagem OEM inventados. Consultar o manual original e confirmar aplicação pelo VIN.\\n")
+                    append("NOTA: ficha de apoio; não contém valores/pinagem OEM inventados. Consultar o manual original e confirmar aplicação pelo VIN.\n")
                 }
                 runCatching {
                     val dir = File(filesDir, "repair-worksheets").apply { mkdirs() }
