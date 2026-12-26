@@ -1147,6 +1147,207 @@ class MainActivity : Activity() {
         }
     }
 
+    private val requestImportManual = 813
+    private val requestRepairAttachment = 814
+    private var pendingRepairAttachments = mutableListOf<String>()
+
+    private fun importWorkshopManual() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/pdf"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, requestImportManual)
+    }
+
+    @Deprecated("Legacy result API retained for minSdk 23 compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK || data?.data == null) return
+        val uri = data.data!!
+        if (requestCode == requestImportManual) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val name = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+                } ?: "Manual técnico.pdf"
+                WorkshopLibraryV2.addDocument(this, name, uri)
+                android.widget.Toast.makeText(this, "Manual importado para a biblioteca local.", android.widget.Toast.LENGTH_LONG).show()
+                showImportedManuals()
+            }.onFailure {
+                android.widget.Toast.makeText(this, "Não foi possível importar o manual: ${it.message}", android.widget.Toast.LENGTH_LONG).show()
+            }
+        } else if (requestCode == requestRepairAttachment) {
+            val picked = mutableListOf<Uri>()
+            data.clipData?.let { clip -> for (i in 0 until clip.itemCount) picked.add(clip.getItemAt(i).uri) }
+                ?: data.data?.let { picked.add(it) }
+            picked.forEach { pickedUri ->
+                runCatching { contentResolver.takePersistableUriPermission(pickedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                pendingRepairAttachments.add(pickedUri.toString())
+            }
+            android.widget.Toast.makeText(this, "${pendingRepairAttachments.size} anexo(s) selecionado(s).", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showImportedManuals() {
+        val docs = WorkshopLibraryV2.documents(this)
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        panel.addView(TextView(this).apply {
+            text = "Os PDFs permanecem no local original escolhido pelo usuário. O Aurora guarda a permissão e a referência; remover ou mover o arquivo fora do app pode invalidar o acesso."
+            textSize = 11f; setTextColor(Color.rgb(190, 207, 229))
+        })
+        docs.forEach { doc ->
+            panel.addView(makeButton("▤  ${doc.name}", false).apply {
+                setOnClickListener {
+                    val open = Intent(this@MainActivity, ManualPdfActivity::class.java).apply {
+                        data = Uri.parse(doc.uri)
+                        putExtra("title", doc.name)
+                        putExtra("page", 1)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(open)
+                }
+            })
+        }
+        if (docs.isEmpty()) panel.addView(TextView(this).apply {
+            text = "Nenhum manual PDF importado ainda."; setTextColor(Color.WHITE); textSize = 12f
+        })
+        android.app.AlertDialog.Builder(this).setTitle("Manuais importados").setView(ScrollView(this).apply { addView(panel) })
+            .setPositiveButton("Fechar", null).show()
+    }
+
+    private fun showAddTechnicalRecord() {
+        val docs = WorkshopLibraryV2.documents(this)
+        if (docs.isEmpty()) {
+            android.app.AlertDialog.Builder(this).setTitle("Importe primeiro um manual")
+                .setMessage("Cada procedimento, diagrama, especificação ou localização precisa apontar para um PDF e uma página de origem.")
+                .setPositiveButton("Importar PDF") { _, _ -> importWorkshopManual() }
+                .setNegativeButton("Fechar", null).show()
+            return
+        }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        fun field(hintText: String): EditText = EditText(this).apply {
+            hint = hintText; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            background = rounded(Color.rgb(10, 17, 33), 10, Color.rgb(47, 65, 94), 1)
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+        }
+        val kind = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("PROCEDURE • Procedimento", "DIAGRAM • Diagrama / pinagem", "SPECIFICATION • Valor técnico", "COMPONENT_LOCATION • Localização", "NOTE • Observação"))
+        }
+        val title = field("Título / componente")
+        val content = field("Conteúdo técnico transcrito do manual (sem resumir fora de contexto)")
+        content.minLines = 3
+        val system = field("Sistema / módulo")
+        val dtc = field("DTC relacionado (opcional)")
+        val keywords = field("Palavras-chave separadas por vírgula")
+        val page = field("Página PDF (obrigatória)")
+        val revision = field("Revisão/data do manual (se informada)")
+        val fitment = field("Aplicação: marca, modelo, motor, câmbio, mercado (confirmar)")
+        val docSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, docs.map { it.name })
+        }
+        listOf(kind, title, content, system, dtc, keywords, page, revision, fitment, docSpinner).forEach { view ->
+            panel.addView(view, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        }
+        panel.addView(TextView(this).apply {
+            text = "O cadastro começa como NÃO VERIFICADO. Só marque como revisado depois de conferir aplicação e página no PDF original. Valores técnicos não verificados não serão tratados como especificação válida."
+            textSize = 10f; setTextColor(Color.rgb(255, 196, 112))
+        })
+        android.app.AlertDialog.Builder(this).setTitle("Novo registro técnico").setView(ScrollView(this).apply { addView(panel) })
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Salvar") { _, _ ->
+                val selectedDoc = docs.getOrNull(docSpinner.selectedItemPosition) ?: return@setPositiveButton
+                val pageNumber = page.text.toString().toIntOrNull()
+                if (title.text.isNullOrBlank() || content.text.isNullOrBlank() || pageNumber == null || pageNumber < 1) {
+                    android.widget.Toast.makeText(this, "Informe título, conteúdo e página PDF válida.", android.widget.Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val chosenKind = when (kind.selectedItemPosition) {
+                    1 -> WorkshopLibraryV2.RecordKind.DIAGRAM
+                    2 -> WorkshopLibraryV2.RecordKind.SPECIFICATION
+                    3 -> WorkshopLibraryV2.RecordKind.COMPONENT_LOCATION
+                    4 -> WorkshopLibraryV2.RecordKind.NOTE
+                    else -> WorkshopLibraryV2.RecordKind.PROCEDURE
+                }
+                val p = selectedVehicle
+                val fit = WorkshopLibraryV2.Fitment(
+                    brand = p?.brand.orEmpty(), model = p?.model.orEmpty(),
+                    yearFrom = selectedVehicleYear, yearTo = selectedVehicleYear,
+                    engine = p?.engine.orEmpty(), transmission = p?.transmission.orEmpty(), market = p?.market.orEmpty()
+                )
+                WorkshopLibraryV2.saveRecord(this, WorkshopLibraryV2.TechnicalRecord(
+                    java.util.UUID.randomUUID().toString(), chosenKind, title.text.toString().trim(),
+                    content.text.toString().trim(), title.text.toString().trim(), system.text.toString().trim(),
+                    dtc.text.toString().trim(), keywords.text.toString().split(",").map { it.trim() }.filter { it.isNotBlank() },
+                    fit, WorkshopLibraryV2.SourceRef(selectedDoc.id, selectedDoc.name, pageNumber, revision.text.toString().trim()),
+                    verified = false
+                ))
+                android.widget.Toast.makeText(this, "Registro salvo como pendente de verificação.", android.widget.Toast.LENGTH_LONG).show()
+            }.show()
+    }
+
+    private fun showRepairCaseHistory() {
+        val cases = WorkshopLibraryV2.cases(this).sortedByDescending { it.updatedAt }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        panel.addView(makeButton("＋  Nova ficha com medições e anexos", true).apply {
+            setOnClickListener { showNewRepairCase() }
+        })
+        cases.forEach { item ->
+            panel.addView(TextView(this).apply {
+                text = "${item.dtc.ifBlank { "Sem DTC" }} • ${item.vehicle}\n${item.complaint}\nMedições: ${item.measurements.size} • Anexos: ${item.attachmentUris.size}"
+                textSize = 11f; setTextColor(Color.WHITE); setPadding(dp(8), dp(8), dp(8), dp(8))
+            })
+        }
+        android.app.AlertDialog.Builder(this).setTitle("Histórico de reparações").setView(ScrollView(this).apply { addView(panel) })
+            .setPositiveButton("Fechar", null).show()
+    }
+
+    private fun showNewRepairCase() {
+        pendingRepairAttachments.clear()
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        fun input(hintText: String, lines: Int = 1) = EditText(this).apply {
+            hint = hintText; minLines = lines; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            background = rounded(Color.rgb(10, 17, 33), 10, Color.rgb(47, 65, 94), 1); setPadding(dp(10), dp(7), dp(10), dp(7))
+        }
+        val dtc = input("DTC")
+        val complaint = input("Reclamação / condições de ocorrência", 2)
+        val cause = input("Causa confirmada por evidência", 2)
+        val repair = input("Reparo executado / responsável", 2)
+        val measure = input("Medição: nome = valor unidade; condição; página de origem", 2)
+        val expected = input("Faixa esperada copiada da fonte (opcional)", 2)
+        val attachmentButton = makeButton("＋  Anexar fotos, PDF ou evidências", false).apply {
+            setOnClickListener {
+                val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(pick, requestRepairAttachment)
+            }
+        }
+        listOf(dtc, complaint, cause, repair, measure, expected, attachmentButton).forEach { panel.addView(it) }
+        android.app.AlertDialog.Builder(this).setTitle("Nova ficha de reparação").setView(ScrollView(this).apply { addView(panel) })
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Salvar ficha") { _, _ ->
+                val now = System.currentTimeMillis()
+                val parsed = measure.text.toString().takeIf { it.isNotBlank() }?.let {
+                    listOf(WorkshopLibraryV2.Measurement("Medição registrada", it, "", "Condição descrita pelo técnico",
+                        Regex("p(?:ágina)?\\s*(\\d+)", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.toIntOrNull(),
+                        expected.text.toString()))
+                }.orEmpty()
+                val vehicle = selectedVehicle?.let { "${it.brand} ${it.model} ${selectedVehicleYear ?: ""} • ${it.engine} • ${it.transmission}" } ?: "Não identificado"
+                WorkshopLibraryV2.saveCase(this, WorkshopLibraryV2.RepairCase(
+                    java.util.UUID.randomUUID().toString(), dtc.text.toString().trim(), vehicle,
+                    complaint.text.toString().trim(), cause.text.toString().trim(), repair.text.toString().trim(),
+                    parsed, pendingRepairAttachments.toList(), now, now
+                ))
+                pendingRepairAttachments.clear()
+                android.widget.Toast.makeText(this, "Ficha e evidências salvas localmente.", android.widget.Toast.LENGTH_LONG).show()
+            }.show()
+    }
+
     override fun onResume() {
         super.onResume()
         if (pendingInstallFile != null) {
@@ -1633,6 +1834,10 @@ class MainActivity : Activity() {
         }
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         panel.addView(scope)
+        panel.addView(makeButton("＋  Importar manual PDF", true).apply { setOnClickListener { importWorkshopManual() } })
+        panel.addView(makeButton("▤  Ver manuais importados", false).apply { setOnClickListener { showImportedManuals() } })
+        panel.addView(makeButton("＋  Cadastrar procedimento / diagrama / valor / localização", false).apply { setOnClickListener { showAddTechnicalRecord() } })
+        panel.addView(makeButton("▣  Histórico de reparações e evidências", false).apply { setOnClickListener { showRepairCaseHistory() } })
         panel.addView(search)
         panel.addView(count)
         panel.addView(results)
