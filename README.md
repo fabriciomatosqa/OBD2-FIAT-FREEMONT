@@ -79,3 +79,6 @@ Para publicar uma nova versão, incremente **versionCode** e **versionName** em 
 
 ## Biblioteca técnica Freemont
 A partir da versão 0.0.36, o app inclui um índice pesquisável de títulos DTC extraídos dos manuais técnicos da Freemont 2.4 16V Dual VVT / conjunto PCM-41TE. Os resultados indicam o nome do documento e a página PDF. O índice não afirma que o ELM327 consiga acessar todos os módulos e não substitui os procedimentos completos do manual.
+
+## Perfil do adaptador ELM327 simples
+A versão 0.0.37 explicita os limites do adaptador Bluetooth ELM327 genérico: o anúncio de suporte a nove protocolos não comprova que todos estejam implementados no hardware nem que todos os módulos do veículo sejam acessíveis. A conexão registra o protocolo efetivamente selecionado pelo ELM (ATDP/ATDPN) e os PIDs anunciados pela ECU. A identificação ATI é autodeclarada e não autentica o chipset nem diferencia com segurança clones. O escopo confirmado continua sendo OBD-II genérico; ABS, SRS, TCM 41TE, BCM, testes ativos e codificações permanecem fora da cobertura desta versão.
