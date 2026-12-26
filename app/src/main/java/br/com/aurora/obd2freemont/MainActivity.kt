@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     private val metricViews = mutableMapOf<String, TextView>()
     private val telemetryCharts = mutableMapOf<String, AuroraTelemetryChartView>()
     private var supportedPids: Set<Int> = emptySet()
+    @Volatile private var activeElmProtocolNumber: String? = null
     @Volatile private var lastEcuIdentity: Elm327Protocol.EcuIdentity? = null
     private var lastSavedDiagnostic: File? = null
     private val codes = linkedMapOf<String, String>()
@@ -626,7 +627,14 @@ class MainActivity : Activity() {
                 append(item.module.function + "\nAcesso: " + item.module.access + "\n")
                 append(item.observation + "\nSegurança: " + item.module.safety + "\n\n")
             }
-            append("IMPORTANTE\nEsta versão ainda não executa varredura FCA endereçada de TCM, ABS, SRS, BCM e demais módulos. Não envia comandos especulativos à rede CAN. A próxima etapa de cobertura exige interface compatível, documentação de protocolo e validação por VIN/ano/motor/câmbio. Um módulo não varrido não deve ser considerado ausente ou defeituoso.")
+            append(FcaCommunication.report(activeElmProtocolNumber, obdClient.isConnected && !BuildConfig.DEMO_MODE, BuildConfig.DEMO_MODE).joinToString("\\n"))
+            append("\\nMATRIZ DE ENDEREÇAMENTO\\n")
+            FcaCommunication.accessMatrix().forEach { access ->
+                append(access.module.label + "\\n")
+                append(if (access.endpoint?.verified == true) "OBD-II genérico: 7E0 → 7E8\\n" else "Endereço físico: NÃO VALIDADO\\n")
+                append(access.explanation + "\\n\\n")
+            }
+            append("IMPORTANTE\\nNesta etapa foi implementada a fundação de protocolo, endereçamento seguro e parsing ISO-TP Single Frame. Não há varredura proprietária real dos módulos FCA. TCM, ABS, SRS, BCM e demais módulos continuam sem endereços validados e não recebem comandos. Um módulo não varrido não deve ser considerado ausente ou defeituoso.")
         }
         val view = TextView(this).apply {
             this.text = text; textSize = 12f; setTextColor(Color.WHITE)
@@ -1221,6 +1229,7 @@ class MainActivity : Activity() {
                 val adapterId = runCatching { command("ATI") }.getOrNull()
                 val protocolDescription = runCatching { command("ATDP") }.getOrNull()
                 val protocolNumber = runCatching { command("ATDPN") }.getOrNull()
+                activeElmProtocolNumber = protocolNumber
                 val adapterVoltage = runCatching { command("ATRV") }.getOrNull()
                 val compatibility = AdapterCompatibility.from(
                     adapterId, protocolDescription, protocolNumber, adapterVoltage, supportedPids
