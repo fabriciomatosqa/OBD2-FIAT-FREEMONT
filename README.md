@@ -90,3 +90,5 @@ A versão 0.0.37 explicita os limites do adaptador Bluetooth ELM327 genérico: o
 - Parser ISO-TP para Single Frame; First/Consecutive Frames são identificados como incompletos, sem fingir reassemblagem.
 - O único par 7E0/7E8 é identificado como OBD-II genérico do motor, não como endereço de diagnóstico ampliado FCA.
 - Nenhum comando proprietário é enviado nesta etapa. A validação dos endereços e da comunicação física por VIN/ano/mercado/ECU e interface continua pendente.
+
+A etapa 11 inclui testes unitários de mapeamento ATDPN, validação de cabeçalhos, matriz de endereços e parsing ISO-TP Single Frame. A execução do CI valida a compilação das edições REAL e DEMO; a validação física dos módulos requer o veículo e hardware apropriado.
