@@ -198,13 +198,13 @@ internal object WorkshopLibraryV2 {
         val array = JSONArray(prefs(context).getString(CASES, "[]"))
         return (0 until array.length()).mapNotNull { i -> runCatching {
             val o = array.getJSONObject(i); val ms = o.optJSONArray("measurements") ?: JSONArray()
-            val as = o.optJSONArray("attachments") ?: JSONArray()
+            val attachments = o.optJSONArray("attachments") ?: JSONArray()
             RepairCase(o.getString("id"), o.optString("dtc"), o.optString("vehicle"),
                 o.optString("complaint"), o.optString("causeConfirmed"), o.optString("repairPerformed"),
                 (0 until ms.length()).map { j -> ms.getJSONObject(j).let { m ->
                     Measurement(m.optString("name"), m.optString("value"), m.optString("unit"),
                         m.optString("condition"), m.optInt("sourcePage").takeIf { m.has("sourcePage") }, m.optString("expectedRange"))
-                } }, (0 until as.length()).map { as.getString(it) }, o.optLong("createdAt"), o.optLong("updatedAt"))
+                } }, (0 until attachments.length()).map { attachments.getString(it) }, o.optLong("createdAt"), o.optLong("updatedAt"))
         }.getOrNull() }
     }
 
