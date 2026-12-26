@@ -109,3 +109,21 @@ A etapa 11 inclui testes unitários de mapeamento ATDPN, validação de cabeçal
 - Cada fase possui campo para medições, resultados e evidências; fichas podem ser salvas localmente em `repair-worksheets/`.
 - O app não inventa pinagem, torque, tensão, resistência, pressão ou limites de teste. Esses dados devem ser copiados do procedimento OEM aplicável ao VIN.
 - O índice existente contém títulos DTC e referências de página; os PDFs completos e diagramas ainda precisam estar disponíveis no app para consulta embarcada. A ficha de trabalho não equivale à reprodução do procedimento completo.
+
+
+## Etapa 13 — biblioteca de reparação ampliada (0.0.41)
+
+A versão 0.0.41 entrega a estrutura local das subetapas 13.1–13.8, mantendo a rastreabilidade da fonte:
+
+- **13.1 — Procedimentos:** cadastro de procedimentos transcritos do manual com documento, página, revisão, aplicação e estado de verificação. O índice DTC existente continua sendo apenas um índice; não é apresentado como procedimento OEM.
+- **13.2 — Diagramas e pinagens:** cadastro separado por tipo de registro, com referência obrigatória ao PDF e à página. Nenhuma pinagem é presumida.
+- **13.3 — Especificações:** valores técnicos podem ser registrados com condição de teste, unidade, faixa esperada e fonte. Só uma especificação marcada como revisada, com PDF e página, passa pela regra local de publicação como verificada.
+- **13.4 — Componentes:** campo de componente/localização vinculado à fonte e ao sistema.
+- **13.5 — Aplicabilidade:** filtros por marca, modelo, ano, motor, transmissão e mercado. O perfil não substitui confirmação de VIN, código de módulo ou calibração.
+- **13.6 — Pesquisa:** modelo de pesquisa unificada sobre título, conteúdo, componente, sistema, DTC, arquivo e palavras-chave; registros não verificados aparecem como pendentes.
+- **13.7 — Visualizador:** importação de PDF por seletor Android com permissão persistente e leitor interno por página, sem copiar ou republicar os manuais.
+- **13.8 — Evidências:** histórico local de fichas de reparação, reclamação, causa, reparo, medições e anexos selecionados pelo usuário.
+
+**Limite desta entrega:** o ZIP original dos manuais não estava disponível no ambiente de implementação. Por isso, a versão entrega a infraestrutura de importação, cadastro, consulta e visualização, mas não afirma ter extraído automaticamente todos os procedimentos, diagramas, pinagens, localizações ou valores dos PDFs. Os registros técnicos novos começam como não verificados. A importação não faz OCR nem converte automaticamente cada página em procedimento. Para completar a curadoria de conteúdo OEM, os PDFs originais precisam ser importados e conferidos página a página.
+
+Os PDFs ficam sob controle do usuário no provedor de documentos Android; o Aurora guarda URIs e permissões locais. Se o arquivo for movido ou removido externamente, o acesso poderá ser perdido. Os dados de oficina são locais ao aplicativo e não sincronizam com nuvem.
