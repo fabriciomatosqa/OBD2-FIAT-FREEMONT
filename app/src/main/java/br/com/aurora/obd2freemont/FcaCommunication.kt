@@ -36,7 +36,7 @@ internal object FcaCommunication {
      * O único par de IDs listado aqui é o endereçamento OBD-II legislado do motor.
      * Não é uma tabela de endereços FCA e não deve ser reutilizado para outros módulos.
      */
-    fun accessMatrix(): List<ModuleAccess> = Module.entries.map { module ->
+    fun accessMatrix(): List<ModuleAccess> = Module.values().map { module ->
         if (module == Module.PCM) {
             ModuleAccess(module, Endpoint(0x7E0, 0x7E8, "OBD-II genérico CAN 11-bit; não é endereço FCA proprietário", true),
                 AccessState.GENERIC_OBD_ONLY, "Acesso genérico ao motor/emissões. Não representa diagnóstico ampliado PCM.")
@@ -48,8 +48,10 @@ internal object FcaCommunication {
 
     /** Retorna comando ELM somente para endpoint explicitamente validado. */
     fun headerCommand(endpoint: Endpoint?): String? {
-        if (endpoint == null || !endpoint.verified || endpoint.requestId !in 0..0x7FF) return null
-        return "ATSH" + endpoint.requestId.toString(16).uppercase().padStart(3, '0')
+        if (endpoint == null || !endpoint.verified) return null
+        val requestId = endpoint.requestId ?: return null
+        if (requestId !in 0..0x7FF) return null
+        return "ATSH" + requestId.toString(16).uppercase().padStart(3, '0')
     }
 
     /** Parser conservador de respostas CAN com cabeçalho ELM habilitado. */
