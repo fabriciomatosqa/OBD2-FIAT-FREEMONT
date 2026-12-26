@@ -96,7 +96,7 @@ class ManualPdfActivity : Activity() {
     }
 
     override fun onDestroy() {
-        image.setImageDrawable(null)
+        if (::image.isInitialized) image.setImageDrawable(null)
         bitmap?.recycle()
         bitmap = null
         renderer?.close()
