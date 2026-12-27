@@ -109,8 +109,8 @@ internal object WorkshopLibraryV2 {
         }
     }
 
-    fun addDocument(context: Context, name: String, uri: Uri): ManualDocument {
-        val doc = ManualDocument(java.util.UUID.randomUUID().toString(), name, uri.toString(), System.currentTimeMillis())
+    fun addDocument(context: Context, name: String, uri: Uri, pageCount: Int? = null, note: String = ""): ManualDocument {
+        val doc = ManualDocument(java.util.UUID.randomUUID().toString(), name, uri.toString(), System.currentTimeMillis(), pageCount, note)
         val all = documents(context).filterNot { it.uri == doc.uri } + doc
         val array = JSONArray()
         all.forEach { d -> array.put(JSONObject().apply {
