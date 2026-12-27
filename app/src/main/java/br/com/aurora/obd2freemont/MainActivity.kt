@@ -1363,6 +1363,10 @@ class MainActivity : Activity() {
                     android.widget.Toast.makeText(this, "Informe título, conteúdo e página PDF válida.", android.widget.Toast.LENGTH_LONG).show()
                     return@setPositiveButton
                 }
+                if (selectedDoc.pageCount != null && pageNumber > selectedDoc.pageCount) {
+                    android.widget.Toast.makeText(this, "A página informada excede as ${selectedDoc.pageCount} páginas do PDF.", android.widget.Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
                 val chosenKind = when (kind.selectedItemPosition) {
                     1 -> WorkshopLibraryV2.RecordKind.DIAGRAM
                     2 -> WorkshopLibraryV2.RecordKind.SPECIFICATION
@@ -1381,7 +1385,7 @@ class MainActivity : Activity() {
                     content.text.toString().trim(), title.text.toString().trim(), system.text.toString().trim(),
                     dtc.text.toString().trim(), keywords.text.toString().split(",").map { it.trim() }.filter { it.isNotBlank() },
                     fit, WorkshopLibraryV2.SourceRef(selectedDoc.id, selectedDoc.name, pageNumber, revision.text.toString().trim()),
-                    verified = false
+                    verified = false, applicationNote = fitment.text.toString().trim()
                 ))
                 android.widget.Toast.makeText(this, "Registro salvo como pendente de verificação.", android.widget.Toast.LENGTH_LONG).show()
             }.show()
@@ -1392,11 +1396,16 @@ class MainActivity : Activity() {
             if (record.source.revision.isNotBlank()) "\nRevisão: ${record.source.revision}" else ""
         android.app.AlertDialog.Builder(this)
             .setTitle(record.title)
-            .setMessage("${record.content}\\n\\nSistema: ${record.system}\\nComponente: ${record.component}\\nDTC: ${record.dtc.ifBlank { "—" }}\n\n$sourceText\n\n${WorkshopLibraryV2.sourceQuality(record)}\\n\\nAplicação: ${record.fitment.brand} ${record.fitment.model} ${record.fitment.engine} ${record.fitment.transmission}")
+            .setMessage("${record.content}\\n\\nSistema: ${record.system}\\nComponente: ${record.component}\\nDTC: ${record.dtc.ifBlank { "—" }}\n\n$sourceText\n\n${WorkshopLibraryV2.sourceQuality(record)}\\n\\nAplicação: ${record.fitment.brand} ${record.fitment.model} ${record.fitment.engine} ${record.fitment.transmission}\\n${record.applicationNote}")
             .setPositiveButton(if (record.verified) "Já revisado" else "Marcar como conferido") { _, _ ->
                 if (!record.verified) {
-                    WorkshopLibraryV2.saveRecord(this, record.copy(verified = true))
-                    android.widget.Toast.makeText(this, "Registro marcado como conferido. A responsabilidade pela conferência da fonte é do técnico.", android.widget.Toast.LENGTH_LONG).show()
+                    val errors = WorkshopLibraryV2.verificationErrors(record, WorkshopLibraryV2.documents(this))
+                    if (errors.isNotEmpty()) {
+                        android.widget.Toast.makeText(this, errors.joinToString("\n"), android.widget.Toast.LENGTH_LONG).show()
+                    } else {
+                        WorkshopLibraryV2.saveRecord(this, record.copy(verified = true))
+                        android.widget.Toast.makeText(this, "Registro conferido e vinculado à página válida do PDF.", android.widget.Toast.LENGTH_LONG).show()
+                    }
                 }
             }
             .setNeutralButton("Abrir página PDF") { _, _ ->
