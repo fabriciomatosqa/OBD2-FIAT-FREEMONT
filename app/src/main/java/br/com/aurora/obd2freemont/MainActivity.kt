@@ -1478,7 +1478,7 @@ class MainActivity : Activity() {
         val complaint = input("Reclamação / condições de ocorrência", 2)
         val cause = input("Causa confirmada por evidência", 2)
         val repair = input("Reparo executado / responsável", 2)
-        val measure = input("Medição: nome = valor unidade; condição; página de origem", 2)
+        val measure = input("Uma medição por linha: nome = valor unidade; condição; página PDF", 4)
         val expected = input("Faixa esperada copiada da fonte (opcional)", 2)
         val attachmentButton = makeButton("＋  Anexar fotos, PDF ou evidências", false).apply {
             setOnClickListener {
