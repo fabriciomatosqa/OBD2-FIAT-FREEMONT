@@ -24,6 +24,8 @@ class ManualPdfActivity : Activity() {
     private lateinit var pageLabel: TextView
     private lateinit var previous: Button
     private lateinit var next: Button
+    private lateinit var pageInput: android.widget.EditText
+    private var renderScale = 1.5f
     private var bitmap: Bitmap? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,14 +53,35 @@ class ManualPdfActivity : Activity() {
             contentDescription = "Página do manual técnico"
         }
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        previous = Button(this).apply { text = "‹ Anterior"; isAllCaps = false; setOnClickListener { showPage(pageIndex - 1) } }
-        next = Button(this).apply { text = "Próxima ›"; isAllCaps = false; setOnClickListener { showPage(pageIndex + 1) } }
-        controls.addView(previous, LinearLayout.LayoutParams(0, -2, 1f))
-        controls.addView(next, LinearLayout.LayoutParams(0, -2, 1f))
+        previous = Button(this).apply { text = "‹"; isAllCaps = false; setOnClickListener { showPage(pageIndex - 1) } }
+        next = Button(this).apply { text = "›"; isAllCaps = false; setOnClickListener { showPage(pageIndex + 1) } }
+        pageInput = android.widget.EditText(this).apply {
+            hint = "Página"; inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); setSingleLine(true)
+            setTextSize(13f); gravity = Gravity.CENTER
+        }
+        val go = Button(this).apply {
+            text = "Ir"; isAllCaps = false
+            setOnClickListener { showPage((pageInput.text.toString().toIntOrNull() ?: 1) - 1) }
+        }
+        controls.addView(previous, LinearLayout.LayoutParams(0, -2, 0.6f))
+        controls.addView(pageInput, LinearLayout.LayoutParams(0, -2, 1f))
+        controls.addView(go, LinearLayout.LayoutParams(0, -2, 0.6f))
+        controls.addView(next, LinearLayout.LayoutParams(0, -2, 0.6f))
+        val zoomControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        zoomControls.addView(Button(this).apply {
+            text = "−"; isAllCaps = false
+            setOnClickListener { renderScale = (renderScale - 0.25f).coerceAtLeast(0.75f); showPage(pageIndex) }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        zoomControls.addView(Button(this).apply {
+            text = "＋"; isAllCaps = false
+            setOnClickListener { renderScale = (renderScale + 0.25f).coerceAtMost(3f); showPage(pageIndex) }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(title)
         root.addView(pageLabel)
         root.addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(controls)
+        root.addView(zoomControls)
         setContentView(root)
         try {
             descriptor = if (uri.scheme == "file") {
@@ -81,7 +104,7 @@ class ManualPdfActivity : Activity() {
         if (index !in 0 until pdf.pageCount) return
         try {
             val page = pdf.openPage(index)
-            val width = (resources.displayMetrics.widthPixels * 1.5f).toInt().coerceAtLeast(page.width)
+            val width = (resources.displayMetrics.widthPixels * renderScale).toInt().coerceAtLeast(page.width)
             val height = (width.toFloat() * page.height / page.width).toInt()
             val rendered = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             rendered.eraseColor(Color.WHITE)
@@ -92,6 +115,7 @@ class ManualPdfActivity : Activity() {
             image.setImageBitmap(rendered)
             pageIndex = index
             pageLabel.text = "Página PDF ${index + 1} de ${pdf.pageCount}"
+            pageInput.setText((index + 1).toString())
             previous.isEnabled = index > 0
             next.isEnabled = index < pdf.pageCount - 1
         } catch (e: Exception) {
