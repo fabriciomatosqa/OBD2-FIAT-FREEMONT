@@ -1416,13 +1416,36 @@ class MainActivity : Activity() {
             setOnClickListener { showNewRepairCase() }
         })
         cases.forEach { item ->
-            panel.addView(TextView(this).apply {
-                text = "${item.dtc.ifBlank { "Sem DTC" }} • ${item.vehicle}\n${item.complaint}\nMedições: ${item.measurements.size} • Anexos: ${item.attachmentUris.size}"
-                textSize = 11f; setTextColor(Color.WHITE); setPadding(dp(8), dp(8), dp(8), dp(8))
+            panel.addView(makeButton("${item.dtc.ifBlank { "Sem DTC" }} • ${item.vehicle} • ${item.measurements.size} medições • ${item.attachmentUris.size} anexos", false).apply {
+                setOnClickListener { showRepairCaseDetail(item) }
             })
         }
         android.app.AlertDialog.Builder(this).setTitle("Histórico de reparações").setView(ScrollView(this).apply { addView(panel) })
             .setPositiveButton("Fechar", null).show()
+    }
+
+    private fun showRepairCaseDetail(item: WorkshopLibraryV2.RepairCase) {
+        val measurements = if (item.measurements.isEmpty()) "Nenhuma medição registrada." else item.measurements.joinToString("\n") {
+            "${it.name}: ${it.value} ${it.unit} • ${it.condition}" +
+                (it.sourcePage?.let { page -> " • PDF p. $page" } ?: "") +
+                (it.expectedRange.takeIf { value -> value.isNotBlank() }?.let { value -> " • Referência: $value" } ?: "")
+        }
+        val message = "Veículo: ${item.vehicle}\nDTC: ${item.dtc.ifBlank { "—" }}\n\nReclamação: ${item.complaint}\n\nCausa confirmada: ${item.causeConfirmed}\n\nReparo executado: ${item.repairPerformed}\n\nMedições:\n$measurements\n\nAnexos: ${item.attachmentUris.size}"
+        android.app.AlertDialog.Builder(this).setTitle("Ficha de reparação").setMessage(message)
+            .setNeutralButton(if (item.attachmentUris.isNotEmpty()) "Abrir anexo" else "Fechar") { _, _ ->
+                item.attachmentUris.firstOrNull()?.let { raw ->
+                    runCatching {
+                        val uri = Uri.parse(raw)
+                        val view = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, contentResolver.getType(uri) ?: "*/*")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(view)
+                    }.onFailure {
+                        Toast.makeText(this, "Não foi possível abrir o anexo: ${it.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }.setPositiveButton("Fechar", null).show()
     }
 
     private fun showNewRepairCase() {
