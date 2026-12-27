@@ -49,6 +49,23 @@ class WorkshopLibraryV2Test {
         ))
     }
 
+    @Test fun repairMeasurementParserCreatesOneStructuredEntryPerLine() {
+        val measurements = WorkshopLibraryV2.parseMeasurements(
+            "Tensão = 12,4 V; motor ligado; PDF p. 8\nPressão = 320 kPa; marcha lenta; página 14",
+            "12,0 a 13,0 V"
+        )
+        assertEquals(2, measurements.size)
+        assertEquals("Tensão", measurements[0].name)
+        assertEquals("12,4", measurements[0].value)
+        assertEquals("V", measurements[0].unit)
+        assertEquals("motor ligado", measurements[0].condition)
+        assertEquals(8, measurements[0].sourcePage)
+        assertEquals("Pressão", measurements[1].name)
+        assertEquals("kPa", measurements[1].unit)
+        assertEquals(14, measurements[1].sourcePage)
+        assertEquals("12,0 a 13,0 V", measurements[1].expectedRange)
+    }
+
     @Test fun procedureOrDiagramCannotBeMistakenForVerifiedSpecification() {
         val record = WorkshopLibraryV2.TechnicalRecord("id",
             WorkshopLibraryV2.RecordKind.DIAGRAM, "Conector", "Descrição", "ABS", "Chassi", "",
