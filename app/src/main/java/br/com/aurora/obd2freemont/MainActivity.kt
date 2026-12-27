@@ -1149,6 +1149,7 @@ class MainActivity : Activity() {
 
     private val requestImportManual = 813
     private val requestRepairAttachment = 814
+    private val requestImportManualZip = 815
     private var pendingRepairAttachments = mutableListOf<String>()
 
     private fun importWorkshopManual() {
@@ -1160,12 +1161,76 @@ class MainActivity : Activity() {
         startActivityForResult(intent, requestImportManual)
     }
 
+    private fun importWorkshopManualZip() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed"))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, requestImportManualZip)
+    }
+
+    private fun extractWorkshopManualZip(uri: Uri) {
+        Toast.makeText(this, "Importando PDFs do pacote técnico…", Toast.LENGTH_LONG).show()
+        executor.execute {
+            var imported = 0
+            var totalBytes = 0L
+            val maxTotalBytes = 180L * 1024L * 1024L
+            val root = File(filesDir, "technical-manuals").apply { mkdirs() }
+            val rootCanonical = root.canonicalPath + File.separator
+            try {
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Não foi possível ler o ZIP selecionado.")
+                java.util.zip.ZipInputStream(input).use { zip ->
+                    var entry = zip.nextEntry
+                    while (entry != null) {
+                        if (!entry.isDirectory && entry.name.lowercase().endsWith(".pdf")) {
+                            val safeName = entry.name.replace('\\', '/')
+                            val relative = safeName.substringAfter("FREEMONT 2.4 16V DUAL VVT 4-SPEED AUTOMATIC/", safeName)
+                            val output = File(root, relative)
+                            output.parentFile?.mkdirs()
+                            if (!output.canonicalPath.startsWith(rootCanonical)) throw SecurityException("Caminho inválido no ZIP.")
+                            var written = 0L
+                            java.io.FileOutputStream(output).use { stream ->
+                                val buffer = ByteArray(16 * 1024)
+                                while (true) {
+                                    val count = zip.read(buffer)
+                                    if (count < 0) break
+                                    written += count
+                                    totalBytes += count
+                                    if (totalBytes > maxTotalBytes) throw IllegalStateException("O pacote excede o limite de 180 MB.")
+                                    stream.write(buffer, 0, count)
+                                }
+                            }
+                            if (written > 0L) {
+                                val docUri = Uri.fromFile(output)
+                                runOnUiThread { WorkshopLibraryV2.addDocument(this, output.name, docUri) }
+                                imported++
+                            }
+                        }
+                        zip.closeEntry()
+                        entry = zip.nextEntry
+                    }
+                }
+                runOnUiThread {
+                    Toast.makeText(this, "$imported PDFs importados para o armazenamento privado do Aurora.", Toast.LENGTH_LONG).show()
+                    showImportedManuals()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, "Falha na importação do pacote: ${e.message}", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
     @Deprecated("Legacy result API retained for minSdk 23 compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data == null) return
         val uri = data.data
-        if (requestCode == requestImportManual && uri != null) {
+        if (requestCode == requestImportManualZip && uri != null) {
+            extractWorkshopManualZip(uri)
+        } else if (requestCode == requestImportManual && uri != null) {
             runCatching {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 val name = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
@@ -1856,7 +1921,8 @@ class MainActivity : Activity() {
         }
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         panel.addView(scope)
-        panel.addView(makeButton("＋  Importar manual PDF", true).apply { setOnClickListener { importWorkshopManual() } })
+        panel.addView(makeButton("📦  Importar pacote completo (ZIP • 80 PDFs)", true).apply { setOnClickListener { importWorkshopManualZip() } })
+        panel.addView(makeButton("＋  Importar manual PDF individual", false).apply { setOnClickListener { importWorkshopManual() } })
         panel.addView(makeButton("▤  Ver manuais importados", false).apply { setOnClickListener { showImportedManuals() } })
         panel.addView(makeButton("＋  Cadastrar procedimento / diagrama / valor / localização", false).apply { setOnClickListener { showAddTechnicalRecord() } })
         panel.addView(makeButton("▣  Histórico de reparações e evidências", false).apply { setOnClickListener { showRepairCaseHistory() } })
