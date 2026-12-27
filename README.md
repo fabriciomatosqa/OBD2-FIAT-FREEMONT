@@ -147,3 +147,6 @@ A indexação DTC existente contém 257 entradas e 253 códigos distintos: 200 e
 **Uso:** Biblioteca técnica → Importar pacote completo (ZIP • 80 PDFs) → selecionar o ZIP enviado. Depois, abra a biblioteca DTC e escolha “Abrir página no PDF” para consultar a sequência OEM relacionada.
 
 **Limites e rastreabilidade:** o índice de DTC é um índice de títulos e páginas, não substitui a leitura das páginas seguintes do procedimento. Os PDFs permanecem locais no dispositivo; não foram adicionados ao repositório público. O leitor exibe o documento original, incluindo diagramas e tabelas. A importação não transforma automaticamente cada página em registros estruturados de torque, resistência, pressão ou localização; esses dados precisam ser transcritos e conferidos com a página e a aplicação corretas. O manual do proprietário está separado do material de serviço. A aplicabilidade ainda deve ser confirmada por VIN, ano, mercado, motorização, câmbio e calibração.
+
+
+A versão 0.0.43 acrescenta a revisão detalhada das fichas de reparação e abertura do primeiro anexo associado à ficha. A versão 0.0.43 mantém a importação integral do ZIP e a consulta de PDFs locais.
