@@ -170,3 +170,14 @@ A versão 0.0.43 acrescenta a revisão detalhada das fichas de reparação e abe
 - Testes verificam estrutura dos códigos DTC, descrição, sistema, nome do PDF, número de página, volume mínimo do índice e busca sem filtro.
 - Esses testes atestam integridade estrutural do índice, não confirmam que cada procedimento OEM completo seja aplicável a todos os anos, motores, calibrações ou módulos.
 - O catálogo atual continua sendo um índice de títulos e páginas. A sequência de diagnóstico OEM, pinagens e valores de teste deve ser transcrita e validada contra o PDF original antes de ser apresentada como procedimento confirmado.
+
+
+## Inventário documental recebido — Freemont 2.4 16V Dual VVT / 4 marchas
+O pacote de referência recebido contém 80 PDFs distribuídos em:
+- 10 arquivos de conectores e pinouts;
+- 26 diagramas elétricos;
+- 41 documentos de generalidades e diagnóstico;
+- 2 documentos de localização de centrais e pontos de massa;
+- 1 manual do proprietário.
+
+Os PDFs permanecem como documentos de referência a importar no próprio aparelho; este repositório não redistribui o conteúdo integral dos manuais. O índice de DTC deve preservar o nome exato do PDF e a página PDF (contagem iniciada em 1). O inventário não certifica sozinho a aplicação por VIN, ano/modelo, calibração ou mercado.
