@@ -1998,6 +1998,7 @@ class MainActivity : Activity() {
         panel.addView(makeButton("📦  Importar pacote completo (ZIP • 80 PDFs)", true).apply { setOnClickListener { importWorkshopManualZip() } })
         panel.addView(makeButton("＋  Importar manual PDF individual", false).apply { setOnClickListener { importWorkshopManual() } })
         panel.addView(makeButton("▤  Ver manuais importados", false).apply { setOnClickListener { showImportedManuals() } })
+        panel.addView(makeButton("⌕  Diagramas elétricos por sistema / componente", true).apply { setOnClickListener { showWiringDiagramLibrary() } })
         panel.addView(makeButton("＋  Cadastrar procedimento / diagrama / valor / localização", false).apply { setOnClickListener { showAddTechnicalRecord() } })
         panel.addView(makeButton("▣  Histórico de reparações e evidências", false).apply { setOnClickListener { showRepairCaseHistory() } })
         panel.addView(search)
@@ -2111,6 +2112,104 @@ class MainActivity : Activity() {
                     setPadding(0, dp(10), 0, dp(12))
                     setLineSpacing(dp(2).toFloat(), 1f)
                 })
+            }
+        }
+        render("")
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = render(s?.toString().orEmpty())
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
+        dialog.show()
+    }
+
+    private fun showWiringDiagramLibrary() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        val intro = TextView(this).apply {
+            text = "ÍNDICE DE DIAGRAMAS ELÉTRICOS • FREEMONT 2.4 16V DUAL VVT. Pesquise por sistema, módulo, componente ou função. Os diagramas são desenhos de circuito; confirme a aplicação pelo VIN e pela configuração do veículo."
+            textSize = 11f
+            setTextColor(Color.rgb(190, 207, 229))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, 0, 0, dp(8))
+        }
+        val search = EditText(this).apply {
+            hint = "Ex.: ABS, CAN, bomba, partida, retrovisor..."
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.rgb(145, 163, 190))
+            background = rounded(Color.rgb(10, 17, 33), 12, Color.rgb(47, 65, 94), 1)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val count = TextView(this).apply {
+            textSize = 11f
+            setTextColor(Color.rgb(72, 220, 255))
+            setPadding(0, dp(8), 0, dp(6))
+        }
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(intro)
+        panel.addView(search)
+        panel.addView(count)
+        panel.addView(rows)
+        val scroll = ScrollView(this).apply { addView(panel) }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Aurora • Diagramas elétricos")
+            .setView(scroll)
+            .setPositiveButton("Fechar", null)
+            .create()
+
+        fun render(query: String) {
+            rows.removeAllViews()
+            val found = FreemontWiringDiagramCatalog.search(query)
+            count.text = "${found.size} diagrama(s) encontrado(s) • ${FreemontWiringDiagramCatalog.diagrams.size} indexados"
+            if (found.isEmpty()) {
+                rows.addView(TextView(this).apply {
+                    text = "Nenhum diagrama corresponde à pesquisa."
+                    textSize = 12f; setTextColor(Color.WHITE); setPadding(0, dp(12), 0, dp(12))
+                })
+            }
+            found.forEach { diagram ->
+                val imported = WorkshopLibraryV2.documents(this).firstOrNull {
+                    it.name.equals(diagram.fileName, true) ||
+                        it.name.substringAfterLast('/').equals(diagram.fileName, true) ||
+                        it.name.contains(diagram.fileName, true)
+                }
+                rows.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(11), dp(9), dp(11), dp(9))
+                    background = rounded(Color.rgb(17, 25, 44), 12, Color.rgb(47, 65, 94), 1)
+                    addView(TextView(this@MainActivity).apply {
+                        text = diagram.system + " • PDF • ${diagram.pages} pág."
+                        textSize = 10f; setTextColor(Color.rgb(72, 220, 255))
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = diagram.title
+                        textSize = 13f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        setTextColor(Color.WHITE); setPadding(0, dp(4), 0, dp(3))
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = "Componentes: " + diagram.components.joinToString(" • ")
+                        textSize = 10f; setTextColor(Color.rgb(190, 207, 229))
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = if (imported != null) "PDF importado • toque para abrir" else "PDF não importado • importe o ZIP/manual para abrir"
+                        textSize = 10f
+                        setTextColor(if (imported != null) Color.rgb(72, 220, 255) else Color.rgb(255, 196, 112))
+                        setPadding(0, dp(5), 0, 0)
+                    })
+                    isClickable = imported != null
+                    isFocusable = imported != null
+                    if (imported != null) setOnClickListener {
+                        startActivity(Intent(this@MainActivity, ManualPdfActivity::class.java).apply {
+                            data = Uri.parse(imported.uri)
+                            putExtra("title", imported.name)
+                            putExtra("page", 1)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        })
+                    }
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
             }
         }
         render("")
