@@ -213,6 +213,26 @@ internal object WorkshopLibraryV2 {
 
     fun indexedDtcEntries(): List<FreemontWorkshopDatabase.Entry> = FreemontWorkshopDatabase.entries
 
+    /** One measurement per line: "name = value unit; condition; page 12". */
+    fun parseMeasurements(raw: String, expectedRange: String = ""): List<Measurement> {
+        val valuePattern = Regex("^(.+?)\\s*=\\s*([-+]?\\d+(?:[.,]\\d+)?)\\s*(.*)$")
+        val pagePattern = Regex("(?:pdf\\s*)?p(?:ágina)?\\s*[:#]?\\s*(\\d+)", RegexOption.IGNORE_CASE)
+        return raw.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.map { line ->
+            val parts = line.split(';').map { it.trim() }
+            val rawValue = parts.firstOrNull().orEmpty()
+            val match = valuePattern.matchEntire(rawValue)
+            val page = pagePattern.find(line)?.groupValues?.get(1)?.toIntOrNull()
+            Measurement(
+                name = match?.groupValues?.get(1)?.trim().orEmpty().ifBlank { "Medição registrada" },
+                value = match?.groupValues?.get(2)?.trim() ?: rawValue,
+                unit = match?.groupValues?.get(3)?.trim().orEmpty(),
+                condition = parts.getOrNull(1).orEmpty().ifBlank { "Condição não informada" },
+                sourcePage = page,
+                expectedRange = expectedRange.trim()
+            )
+        }.toList()
+    }
+
     fun verificationErrors(record: TechnicalRecord, availableDocuments: List<ManualDocument>): List<String> {
         val errors = mutableListOf<String>()
         if (record.title.isBlank()) errors += "O registro precisa de um título."
