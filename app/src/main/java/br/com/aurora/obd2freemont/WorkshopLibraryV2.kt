@@ -216,7 +216,7 @@ internal object WorkshopLibraryV2 {
     /** One measurement per line: "name = value unit; condition; page 12". */
     fun parseMeasurements(raw: String, expectedRange: String = ""): List<Measurement> {
         val valuePattern = Regex("^(.+?)\\s*=\\s*([-+]?\\d+(?:[.,]\\d+)?)\\s*(.*)$")
-        val pagePattern = Regex("(?:pdf\\s*)?p(?:ágina)?\\s*[:#]?\\s*(\\d+)", RegexOption.IGNORE_CASE)
+        val pagePattern = Regex("(?:pdf\\s*)?p(?:ágina)?[.]?\\s*[:#]?\\s*(\\d+)", RegexOption.IGNORE_CASE)
         return raw.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.map { line ->
             val parts = line.split(';').map { it.trim() }
             val rawValue = parts.firstOrNull().orEmpty()
