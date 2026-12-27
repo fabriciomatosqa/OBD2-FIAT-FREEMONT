@@ -158,6 +158,7 @@ A versão 0.0.43 acrescenta a revisão detalhada das fichas de reparação e abe
 - O cadastro impede selecionar uma página acima da quantidade reconhecida no PDF.
 - A conferência de um registro exige que o documento de origem ainda exista na biblioteca, que o nome corresponda e que a página esteja dentro do PDF quando a contagem estiver disponível.
 - Especificações não são consideradas publicáveis sem vínculo de documento, página, conteúdo e estado revisado.
-- Foram adicionados testes para origem ausente e página fora do intervalo.
+- Foram adicionados testes para origem ausente, página fora do intervalo e leitura de várias medições em linhas separadas.
+- A ficha de reparação agora estrutura cada linha de medição (valor, unidade, condição e página) e permite abrir qualquer anexo da ficha, não apenas o primeiro.
 
 **Pendência documental:** esses controles validam a rastreabilidade do cadastro, mas não substituem a conferência humana do conteúdo OEM. A biblioteca continua sem OCR nem extração automática de procedimentos, diagramas, pinagens e valores dos PDFs. O ZIP original precisa ser importado no aplicativo e os registros técnicos devem ser curados e validados para cada aplicação.
