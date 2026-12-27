@@ -150,3 +150,14 @@ A indexação DTC existente contém 257 entradas e 253 códigos distintos: 200 e
 
 
 A versão 0.0.43 acrescenta a revisão detalhada das fichas de reparação e abertura do primeiro anexo associado à ficha. A versão 0.0.43 mantém a importação integral do ZIP e a consulta de PDFs locais.
+
+
+## Etapa 13 — endurecimento da biblioteca técnica (0.0.44)
+
+- A aplicação informada no cadastro técnico agora é persistida e pesquisável; antes, o campo de aplicação livre não era gravado.
+- O cadastro impede selecionar uma página acima da quantidade reconhecida no PDF.
+- A conferência de um registro exige que o documento de origem ainda exista na biblioteca, que o nome corresponda e que a página esteja dentro do PDF quando a contagem estiver disponível.
+- Especificações não são consideradas publicáveis sem vínculo de documento, página, conteúdo e estado revisado.
+- Foram adicionados testes para origem ausente e página fora do intervalo.
+
+**Pendência documental:** esses controles validam a rastreabilidade do cadastro, mas não substituem a conferência humana do conteúdo OEM. A biblioteca continua sem OCR nem extração automática de procedimentos, diagramas, pinagens e valores dos PDFs. O ZIP original precisa ser importado no aplicativo e os registros técnicos devem ser curados e validados para cada aplicação.
