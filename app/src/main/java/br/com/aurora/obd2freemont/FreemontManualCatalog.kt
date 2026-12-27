@@ -21,7 +21,7 @@ internal object FreemontManualCatalog {
     }
 
     fun safeRelativePath(entryName: String): String? {
-        val normalized = entryName.replace('\\\\', '/').removePrefix("/")
+        val normalized = entryName.replace('\\', '/').removePrefix("/")
         val relative = normalized.substringAfter(ROOT_FOLDER, normalized)
         val segments = relative.split('/')
         if (relative.isBlank() || segments.any { it == ".." || it.isBlank() }) return null
