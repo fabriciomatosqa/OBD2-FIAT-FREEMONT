@@ -1205,7 +1205,19 @@ class MainActivity : Activity() {
                             }
                             if (written > 0L) {
                                 val docUri = Uri.fromFile(output)
-                                runOnUiThread { WorkshopLibraryV2.addDocument(this, output.name, docUri) }
+                                val pageCount = runCatching {
+                                    android.os.ParcelFileDescriptor.open(output, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                                        android.graphics.pdf.PdfRenderer(pfd).use { renderer -> renderer.pageCount }
+                                    }
+                                }.getOrNull()
+                                val category = when {
+                                    relative.contains("Conectores PIN Out", true) -> "Conector e pinagem"
+                                    relative.contains("Diagramas", true) -> "Diagrama elétrico / módulo"
+                                    relative.contains("Localiza", true) -> "Localização de componentes"
+                                    relative.contains("Manual do Proprietário", true) -> "Manual do proprietário"
+                                    else -> "Descrição de sistema / procedimento"
+                                }
+                                runOnUiThread { WorkshopLibraryV2.addDocument(this, output.name, docUri, pageCount, category) }
                                 imported++
                             }
                         }
@@ -1259,11 +1271,11 @@ class MainActivity : Activity() {
         val docs = WorkshopLibraryV2.documents(this)
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
         panel.addView(TextView(this).apply {
-            text = "Os PDFs permanecem no local original escolhido pelo usuário. O Aurora guarda a permissão e a referência; remover ou mover o arquivo fora do app pode invalidar o acesso."
+            text = "Os PDFs importados pelo pacote ZIP ficam no armazenamento privado do Aurora. PDFs escolhidos individualmente permanecem na origem e dependem da permissão concedida. Cada documento mantém nome, categoria e quantidade de páginas quando reconhecida."
             textSize = 11f; setTextColor(Color.rgb(190, 207, 229))
         })
         docs.forEach { doc ->
-            panel.addView(makeButton("▤  ${doc.name}", false).apply {
+            panel.addView(makeButton("▤  ${doc.name} • ${doc.pageCount?.let { "$it pág." } ?: "PDF"}", false).apply {
                 setOnClickListener {
                     val open = Intent(this@MainActivity, ManualPdfActivity::class.java).apply {
                         data = Uri.parse(doc.uri)
