@@ -45,11 +45,28 @@ H4sIAGsaLWsC/8WdvZLjxhGAcz0FQilYEfODv3AIDHch4U8AuL66TGXLLlX5dC6dQgQ6K1DJVRdJkUI7
     val entries: List<Entry> get() = index
 
     fun search(query: String): List<Entry> {
-        val q = query.trim()
-        if (q.isEmpty()) return entries
-        return entries.filter {
-            it.code.contains(q, true) || it.description.contains(q, true) ||
-                it.system.contains(q, true) || it.sourceFile.contains(q, true)
+        val terms = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (terms.isEmpty()) return entries
+        return entries.filter { entry ->
+            val searchable = listOf(entry.code, entry.description, entry.system, entry.sourceFile)
+            terms.all { term -> searchable.any { it.contains(term, ignoreCase = true) } }
+        }.sortedWith(compareBy<Entry> { !it.code.equals(query.trim(), ignoreCase = true) }
+            .thenBy { it.code }.thenBy { it.pdfPage })
+    }
+
+    /** Structural checks for the compressed source index; does not certify OEM applicability. */
+    fun integrityErrors(): List<String> {
+        val errors = mutableListOf<String>()
+        if (entries.isEmpty()) errors += "Índice DTC vazio."
+        entries.forEachIndexed { index, entry ->
+            if (!Regex("^[PBCU][0-9A-F]{4}$", RegexOption.IGNORE_CASE).matches(entry.code)) {
+                errors += "Código inválido na posição $index: ${entry.code}"
+            }
+            if (entry.description.isBlank()) errors += "Descrição vazia para ${entry.code}."
+            if (entry.system.isBlank()) errors += "Sistema vazio para ${entry.code}."
+            if (entry.sourceFile.isBlank()) errors += "Arquivo de origem vazio para ${entry.code}."
+            if (entry.pdfPage < 1) errors += "Página PDF inválida para ${entry.code}."
         }
+        return errors
     }
 }
