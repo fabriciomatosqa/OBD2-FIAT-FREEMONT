@@ -39,3 +39,9 @@ Os PDFs permanecem para importação local pelo usuário; este repositório rece
 - Validação de aplicação por ano/VIN/mercado/calibração e testes em veículo.
 
 A biblioteca e sua infraestrutura estão implementadas; a cobertura técnica integral ainda depende dessas verificações.
+
+## Subetapa 13.1 — Procedimentos (primeira transcrição OEM)
+
+Foi estruturado no aplicativo o fluxo específico do DTC P0706 — racionalidade do sensor de faixa da transmissão, com fonte `Generalidades/DIAGNOSTICO MOTOR E CAMBIO.pdf`, páginas PDF 14–16. A transcrição inclui confirmação do DTC, teste de posição da alavanca, requisitos do simulador 8333A/kit adaptador, verificações de circuito aberto, curto à terra e curto entre circuitos, limites exatamente como aparecem no manual (5,0 ohms e 100 kOhms), investigação de falha intermitente e referência ao teste final 40/41TE. Foi adicionado teste automatizado para confirmar presença das etapas, ferramenta e limites.
+
+**Limite:** esta é a primeira rotina específica estruturada, não a cobertura de todos os DTC. A execução requer ferramenta compatível e o procedimento completo/diagramas OEM; ELM327 genérico não substitui o simulador nem o scanner exigidos. A aplicabilidade do documento ao VIN/configuração real precisa ser confirmada.
