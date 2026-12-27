@@ -1,0 +1,41 @@
+# Etapa 13 — Biblioteca de reparação
+
+## Fonte examinada
+Arquivo: `fiat-freemont-2-4-16v-dual-vvt-4-speed-automatic-manual.zip`.
+
+Inventário do ZIP:
+- 80 PDFs; 2.231 páginas somadas.
+- 10 arquivos de conectores/pinouts.
+- 26 diagramas elétricos.
+- 41 documentos de generalidades e diagnóstico.
+- 2 documentos de localização (centrais e pontos de massa).
+- 1 manual do proprietário.
+
+## Fontes técnicas prioritárias
+- `Diagramas/MODULO PCM - DIAGNOSTICO.pdf`: 696 páginas, diagnóstico PCM 2.4.
+- `Generalidades/DIAGNOSTICO MOTOR E CAMBIO.pdf`: 207 páginas, PCM/41TE-GPEC.
+- `Conectores PIN Out/CONECTOR_PCM.pdf`: 8 páginas.
+- `Conectores PIN Out/CONECTOR_TRANSMISSAO_C105.pdf`: 2 páginas.
+- `Localização Componentes/FREEMONT_LOCALIZACAO_CENTRAIS.pdf`: arquitetura/localização de centrais.
+- `Localização Componentes/FREEMONT_LOCALIZACAO_PONTOS_MASSA.pdf`: pontos de massa.
+
+## O que a etapa 13 entrega
+1. Índice de títulos DTC com arquivo e página PDF, sem transformar título em diagnóstico conclusivo.
+2. Importação local do ZIP/PDF e visualização com navegação por página.
+3. Catálogo de documentos por categoria: pinout, diagrama, localização, generalidades e proprietário.
+4. Fichas de reparação com reclamação, causa confirmada, reparo, medições e anexos.
+5. Rastreabilidade obrigatória por nome do PDF e página; conteúdo não conferido não pode ser publicado como especificação verificada.
+
+## Limites e segurança
+O ZIP foi inventariado, mas nem todos os desenhos/tabelas podem ser extraídos corretamente como texto. Pinagens e diagramas devem ser conferidos visualmente na página original antes de se tornarem dados estruturados. Não inferir cores de fios, pinos, torques, resistências, tensões ou limites. Não generalizar a documentação para outros anos, mercados, motorizações ou calibrações sem confirmação. Não executar procedimentos de airbag/ORC nem testes elétricos sem seguir condições e precauções do manual.
+
+Os PDFs permanecem para importação local pelo usuário; este repositório recebe apenas código e metadados, não a cópia integral dos manuais.
+
+## Pendências para declarar 13 totalmente concluída
+- Curadoria e conferência individual de todos os procedimentos.
+- Transcrição validada de diagramas e pinouts para pesquisa por componente/pino/circuito.
+- Extração de especificações numéricas com condição de teste, unidade, página e revisão.
+- Mapeamento de componentes e pontos de massa.
+- Validação de aplicação por ano/VIN/mercado/calibração e testes em veículo.
+
+A biblioteca e sua infraestrutura estão implementadas; a cobertura técnica integral ainda depende dessas verificações.
