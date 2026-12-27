@@ -28,6 +28,27 @@ class WorkshopLibraryV2Test {
         assertFalse(WorkshopLibraryV2.isSafeToPublishValue(base.copy(source = base.source.copy(fileName = ""))))
     }
 
+    @Test fun verificationRequiresAnExistingSourceAndAValidPdfPage() {
+        val document = WorkshopLibraryV2.ManualDocument(
+            "doc", "manual.pdf", "file:///manual.pdf", 1L, 20, "Manual técnico"
+        )
+        val base = WorkshopLibraryV2.TechnicalRecord("id",
+            WorkshopLibraryV2.RecordKind.PROCEDURE, "Teste", "Procedimento transcrito",
+            "Sensor", "Motor", "", emptyList(),
+            WorkshopLibraryV2.Fitment(brand = "Fiat", model = "Freemont"),
+            WorkshopLibraryV2.SourceRef("doc", "manual.pdf", 12), false)
+
+        assertTrue(WorkshopLibraryV2.verificationErrors(base, listOf(document)).isEmpty())
+        assertTrue(WorkshopLibraryV2.verificationErrors(
+            base.copy(source = base.source.copy(page = 21)), listOf(document)
+        ).any { it.contains("excede") })
+        assertTrue(WorkshopLibraryV2.verificationErrors(base, emptyList()).any { it.contains("não está mais cadastrado") })
+        assertFalse(WorkshopLibraryV2.isSafeToPublishValue(
+            base.copy(kind = WorkshopLibraryV2.RecordKind.SPECIFICATION, verified = true,
+                source = base.source.copy(documentId = ""))
+        ))
+    }
+
     @Test fun procedureOrDiagramCannotBeMistakenForVerifiedSpecification() {
         val record = WorkshopLibraryV2.TechnicalRecord("id",
             WorkshopLibraryV2.RecordKind.DIAGRAM, "Conector", "Descrição", "ABS", "Chassi", "",
