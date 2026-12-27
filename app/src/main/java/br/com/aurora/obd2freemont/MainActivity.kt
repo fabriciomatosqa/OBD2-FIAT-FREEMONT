@@ -1441,18 +1441,28 @@ class MainActivity : Activity() {
         }
         val message = "Veículo: ${item.vehicle}\nDTC: ${item.dtc.ifBlank { "—" }}\n\nReclamação: ${item.complaint}\n\nCausa confirmada: ${item.causeConfirmed}\n\nReparo executado: ${item.repairPerformed}\n\nMedições:\n$measurements\n\nAnexos: ${item.attachmentUris.size}"
         android.app.AlertDialog.Builder(this).setTitle("Ficha de reparação").setMessage(message)
-            .setNeutralButton(if (item.attachmentUris.isNotEmpty()) "Abrir anexo" else "Fechar") { _, _ ->
-                item.attachmentUris.firstOrNull()?.let { raw ->
-                    runCatching {
+            .setNeutralButton(if (item.attachmentUris.isNotEmpty()) "Ver anexos" else "Sem anexos") { _, _ ->
+                if (item.attachmentUris.isNotEmpty()) {
+                    val labels = item.attachmentUris.mapIndexed { index, raw ->
                         val uri = Uri.parse(raw)
-                        val view = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, contentResolver.getType(uri) ?: "*/*")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        "${index + 1}. ${uri.lastPathSegment ?: "Evidência"}"
+                    }.toTypedArray()
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Evidências anexadas")
+                        .setItems(labels) { _, which ->
+                            val uri = Uri.parse(item.attachmentUris[which])
+                            runCatching {
+                                val view = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(uri, contentResolver.getType(uri) ?: "*/*")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                startActivity(view)
+                            }.onFailure {
+                                Toast.makeText(this, "Não foi possível abrir o anexo: ${it.message}", Toast.LENGTH_LONG).show()
+                            }
                         }
-                        startActivity(view)
-                    }.onFailure {
-                        Toast.makeText(this, "Não foi possível abrir o anexo: ${it.message}", Toast.LENGTH_LONG).show()
-                    }
+                        .setNegativeButton("Fechar", null)
+                        .show()
                 }
             }.setPositiveButton("Fechar", null).show()
     }
@@ -1485,11 +1495,9 @@ class MainActivity : Activity() {
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Salvar ficha") { _, _ ->
                 val now = System.currentTimeMillis()
-                val parsed = measure.text.toString().takeIf { it.isNotBlank() }?.let {
-                    listOf(WorkshopLibraryV2.Measurement("Medição registrada", it, "", "Condição descrita pelo técnico",
-                        Regex("p(?:ágina)?\\s*(\\d+)", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.toIntOrNull(),
-                        expected.text.toString()))
-                }.orEmpty()
+                val parsed = WorkshopLibraryV2.parseMeasurements(
+                    measure.text.toString(), expected.text.toString()
+                )
                 val vehicle = selectedVehicle?.let { "${it.brand} ${it.model} ${selectedVehicleYear ?: ""} • ${it.engine} • ${it.transmission}" } ?: "Não identificado"
                 WorkshopLibraryV2.saveCase(this, WorkshopLibraryV2.RepairCase(
                     java.util.UUID.randomUUID().toString(), dtc.text.toString().trim(), vehicle,
