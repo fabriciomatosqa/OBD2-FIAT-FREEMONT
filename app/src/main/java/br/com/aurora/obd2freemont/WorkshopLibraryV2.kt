@@ -61,7 +61,8 @@ internal object WorkshopLibraryV2 {
         val keywords: List<String>,
         val fitment: Fitment,
         val source: SourceRef,
-        val verified: Boolean = false
+        val verified: Boolean = false,
+        val applicationNote: String = ""
     )
 
     data class ManualDocument(
@@ -136,7 +137,8 @@ internal object WorkshopLibraryV2 {
                         f.optString("engine"), f.optString("transmission"), f.optString("market"),
                         f.optString("vinPattern"), f.optString("calibration")),
                     SourceRef(s.optString("documentId"), s.optString("fileName"), s.optInt("page"),
-                        s.optString("revision"), s.optString("confidence")), o.optBoolean("verified"))
+                        s.optString("revision"), s.optString("confidence")), o.optBoolean("verified"),
+                    o.optString("applicationNote"))
             }.getOrNull()
         }
     }
@@ -160,6 +162,7 @@ internal object WorkshopLibraryV2 {
                 put("page", r.source.page); put("revision", r.source.revision); put("confidence", r.source.confidence)
             })
             put("verified", r.verified)
+            put("applicationNote", r.applicationNote)
         }) }
         prefs(context).edit().putString(RECORDS, array.toString()).apply()
     }
@@ -171,7 +174,7 @@ internal object WorkshopLibraryV2 {
             (kind == null || r.kind == kind) &&
             (profile == null || r.fitment.matches(profile, year)) &&
             (terms.isEmpty() || terms.all { term ->
-                listOf(r.title, r.content, r.component, r.system, r.dtc, r.source.fileName)
+                listOf(r.title, r.content, r.component, r.system, r.dtc, r.source.fileName, r.applicationNote)
                     .any { it.lowercase(Locale.ROOT).contains(term) } ||
                     r.keywords.any { it.lowercase(Locale.ROOT).contains(term) }
             })
@@ -210,12 +213,34 @@ internal object WorkshopLibraryV2 {
 
     fun indexedDtcEntries(): List<FreemontWorkshopDatabase.Entry> = FreemontWorkshopDatabase.entries
 
+    fun verificationErrors(record: TechnicalRecord, availableDocuments: List<ManualDocument>): List<String> {
+        val errors = mutableListOf<String>()
+        if (record.title.isBlank()) errors += "O registro precisa de um título."
+        if (record.content.isBlank()) errors += "O conteúdo técnico está vazio."
+        if (record.source.documentId.isBlank()) errors += "O documento de origem não foi vinculado."
+        val sourceDocument = availableDocuments.firstOrNull { it.id == record.source.documentId }
+        if (sourceDocument == null) {
+            errors += "O documento de origem não está mais cadastrado na biblioteca."
+        } else {
+            if (!sourceDocument.name.equals(record.source.fileName, ignoreCase = true)) {
+                errors += "O nome do arquivo não corresponde ao documento vinculado."
+            }
+            if (record.source.page < 1) errors += "A página de origem deve ser maior que zero."
+            if (sourceDocument.pageCount != null && record.source.page > sourceDocument.pageCount) {
+                errors += "A página informada excede as ${sourceDocument.pageCount} páginas do PDF."
+            }
+        }
+        return errors
+    }
+
     fun sourceQuality(record: TechnicalRecord): String =
-        if (record.verified && record.source.page > 0 && record.source.fileName.isNotBlank())
+        if (record.verified && record.source.documentId.isNotBlank() &&
+            record.source.page > 0 && record.source.fileName.isNotBlank())
             "Fonte e aplicação revisadas"
         else "Referência cadastrada; conteúdo/aplicação ainda precisam de conferência"
 
     fun isSafeToPublishValue(record: TechnicalRecord): Boolean =
         record.kind == RecordKind.SPECIFICATION && record.verified &&
-            record.source.page > 0 && record.source.fileName.isNotBlank() && record.content.isNotBlank()
+            record.source.documentId.isNotBlank() && record.source.page > 0 &&
+            record.source.fileName.isNotBlank() && record.content.isNotBlank()
 }
