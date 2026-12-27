@@ -127,3 +127,23 @@ A versão 0.0.41 entrega a estrutura local das subetapas 13.1–13.8, mantendo a
 **Limite desta entrega:** o ZIP original dos manuais não estava disponível no ambiente de implementação. Por isso, a versão entrega a infraestrutura de importação, cadastro, consulta e visualização, mas não afirma ter extraído automaticamente todos os procedimentos, diagramas, pinagens, localizações ou valores dos PDFs. Os registros técnicos novos começam como não verificados. A importação não faz OCR nem converte automaticamente cada página em procedimento. Para completar a curadoria de conteúdo OEM, os PDFs originais precisam ser importados e conferidos página a página.
 
 Os PDFs ficam sob controle do usuário no provedor de documentos Android; o Aurora guarda URIs e permissões locais. Se o arquivo for movido ou removido externamente, o acesso poderá ser perdido. Os dados de oficina são locais ao aplicativo e não sincronizam com nuvem.
+
+
+## Etapa 13.1–13.8 — integração do pacote técnico (0.0.42)
+
+O pacote técnico fornecido para a Fiat Freemont 2.4 16V Dual VVT / automática foi inspecionado localmente: 87 entradas, 80 PDFs. Há 77 documentos únicos por hash; três pares são cópias idênticas com nomes diferentes. As categorias identificadas são 10 arquivos de conectores/pinagem, 26 diagramas, 41 documentos de generalidades/sistemas, 2 mapas de localização e 1 manual do proprietário.
+
+A indexação DTC existente contém 257 entradas e 253 códigos distintos: 200 entradas do documento de diagnóstico PCM e 57 do documento de diagnóstico de motor/câmbio. Os dois documentos longos também aparecem duplicados no pacote com nomes alternativos. A referência DTC aponta para o nome do PDF e a página PDF (contagem a partir de 1).
+
+**Mudanças da versão 0.0.42:**
+- Importação em lote do ZIP inteiro, sem selecionar os 80 PDFs individualmente.
+- Extração dos PDFs para armazenamento privado do aplicativo, com validação de caminho e limite de 180 MB descompactados.
+- Cadastro local automático de nome, categoria e número de páginas reconhecido pelo renderizador PDF do Android.
+- Pesquisa de documentos por nome e categoria.
+- Leitor PDF com salto direto para página, navegação anterior/próxima e controles de zoom.
+- Os registros DTC existentes podem abrir a página PDF de origem após a importação do pacote.
+- Testes da categorização documental e da proteção contra caminhos maliciosos em ZIP.
+
+**Uso:** Biblioteca técnica → Importar pacote completo (ZIP • 80 PDFs) → selecionar o ZIP enviado. Depois, abra a biblioteca DTC e escolha “Abrir página no PDF” para consultar a sequência OEM relacionada.
+
+**Limites e rastreabilidade:** o índice de DTC é um índice de títulos e páginas, não substitui a leitura das páginas seguintes do procedimento. Os PDFs permanecem locais no dispositivo; não foram adicionados ao repositório público. O leitor exibe o documento original, incluindo diagramas e tabelas. A importação não transforma automaticamente cada página em registros estruturados de torque, resistência, pressão ou localização; esses dados precisam ser transcritos e conferidos com a página e a aplicação corretas. O manual do proprietário está separado do material de serviço. A aplicabilidade ainda deve ser confirmada por VIN, ano, mercado, motorização, câmbio e calibração.
