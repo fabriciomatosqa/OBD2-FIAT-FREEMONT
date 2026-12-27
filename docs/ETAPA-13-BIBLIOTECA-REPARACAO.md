@@ -45,3 +45,10 @@ A biblioteca e sua infraestrutura estão implementadas; a cobertura técnica int
 Foi estruturado no aplicativo o fluxo específico do DTC P0706 — racionalidade do sensor de faixa da transmissão, com fonte `Generalidades/DIAGNOSTICO MOTOR E CAMBIO.pdf`, páginas PDF 14–16. A transcrição inclui confirmação do DTC, teste de posição da alavanca, requisitos do simulador 8333A/kit adaptador, verificações de circuito aberto, curto à terra e curto entre circuitos, limites exatamente como aparecem no manual (5,0 ohms e 100 kOhms), investigação de falha intermitente e referência ao teste final 40/41TE. Foi adicionado teste automatizado para confirmar presença das etapas, ferramenta e limites.
 
 **Limite:** esta é a primeira rotina específica estruturada, não a cobertura de todos os DTC. A execução requer ferramenta compatível e o procedimento completo/diagramas OEM; ELM327 genérico não substitui o simulador nem o scanner exigidos. A aplicabilidade do documento ao VIN/configuração real precisa ser confirmada.
+
+
+## Subetapa 13.2 — Índice pesquisável de diagramas elétricos
+
+Criado catálogo pesquisável com 22 diagramas elétricos únicos da pasta `Diagramas` do ZIP fornecido. O índice permite pesquisar por sistema, componente e palavras-chave e informa nome exato do PDF, sistema, componentes associados e quantidade de páginas verificada no arquivo. Inclui ABS, gerenciamento do motor, transmissão automática, alimentação/partida, PDC/BCM, CAN-C/IHS, LIN BUS, climatização, iluminação, travas, vidros, Uconnect, entre outros. Os PDFs duplicados foram consolidados no índice. A tela permite abrir diretamente o PDF quando ele está importado; caso contrário, informa que é necessário importar o pacote ou documento.
+
+O catálogo não inventa pinagens, cores de fios, valores elétricos ou continuidade de circuitos. É um índice de navegação; a leitura do diagrama original e a confirmação de aplicação por VIN/configuração continuam obrigatórias.
