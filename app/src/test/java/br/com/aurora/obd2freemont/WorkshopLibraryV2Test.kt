@@ -73,4 +73,20 @@ class WorkshopLibraryV2Test {
             WorkshopLibraryV2.SourceRef("doc", "manual.pdf", 22), true)
         assertFalse(WorkshopLibraryV2.isSafeToPublishValue(record))
     }
+
+    @Test fun dtcIndexSupportsMultiTermSearchAcrossCodeAndSystem() {
+        val matches = FreemontWorkshopDatabase.search("P0706 transmission")
+        assertTrue(matches.isNotEmpty())
+        assertTrue(matches.any { it.code.equals("P0706", true) })
+    }
+
+    @Test fun dtcIndexEntriesHaveValidSourceReferences() {
+        assertTrue(FreemontWorkshopDatabase.integrityErrors().joinToString("\\n"),
+            FreemontWorkshopDatabase.integrityErrors().isEmpty())
+        assertTrue(FreemontWorkshopDatabase.entries.size >= 200)
+    }
+
+    @Test fun blankDtcSearchReturnsTheWholeIndex() {
+        assertEquals(FreemontWorkshopDatabase.entries.size, FreemontWorkshopDatabase.search("  ").size)
+    }
 }
