@@ -162,3 +162,11 @@ A versão 0.0.43 acrescenta a revisão detalhada das fichas de reparação e abe
 - A ficha de reparação agora estrutura cada linha de medição (valor, unidade, condição e página) e permite abrir qualquer anexo da ficha, não apenas o primeiro.
 
 **Pendência documental:** esses controles validam a rastreabilidade do cadastro, mas não substituem a conferência humana do conteúdo OEM. A biblioteca continua sem OCR nem extração automática de procedimentos, diagramas, pinagens e valores dos PDFs. O ZIP original precisa ser importado no aplicativo e os registros técnicos devem ser curados e validados para cada aplicação. A ficha de reparação aceita várias medições em linhas separadas, registra valor/unidade/condição/página e permite abrir qualquer anexo associado.
+
+
+### Complemento da Etapa 13 — pesquisa e integridade do índice (0.0.46)
+- A busca do índice DTC agora aceita múltiplos termos simultâneos, combinando código, descrição, sistema e arquivo de origem.
+- A ordenação prioriza correspondência exata do código e mantém referências de origem.
+- Testes verificam estrutura dos códigos DTC, descrição, sistema, nome do PDF, número de página, volume mínimo do índice e busca sem filtro.
+- Esses testes atestam integridade estrutural do índice, não confirmam que cada procedimento OEM completo seja aplicável a todos os anos, motores, calibrações ou módulos.
+- O catálogo atual continua sendo um índice de títulos e páginas. A sequência de diagnóstico OEM, pinagens e valores de teste deve ser transcrita e validada contra o PDF original antes de ser apresentada como procedimento confirmado.
