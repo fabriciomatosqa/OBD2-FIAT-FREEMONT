@@ -1176,7 +1176,7 @@ class MainActivity : Activity() {
         executor.execute {
             var imported = 0
             var totalBytes = 0L
-            val maxTotalBytes = 180L * 1024L * 1024L
+            val maxTotalBytes = FreemontManualCatalog.MAX_UNCOMPRESSED_BYTES
             val root = File(filesDir, "technical-manuals").apply { mkdirs() }
             val rootCanonical = root.canonicalPath + File.separator
             try {
@@ -1186,8 +1186,8 @@ class MainActivity : Activity() {
                     var entry = zip.nextEntry
                     while (entry != null) {
                         if (!entry.isDirectory && entry.name.lowercase().endsWith(".pdf")) {
-                            val safeName = entry.name.replace('\\', '/')
-                            val relative = safeName.substringAfter("FREEMONT 2.4 16V DUAL VVT 4-SPEED AUTOMATIC/", safeName)
+                            val relative = FreemontManualCatalog.safeRelativePath(entry.name)
+                                ?: throw SecurityException("Entrada PDF inválida no ZIP.")
                             val output = File(root, relative)
                             output.parentFile?.mkdirs()
                             if (!output.canonicalPath.startsWith(rootCanonical)) throw SecurityException("Caminho inválido no ZIP.")
@@ -1210,13 +1210,7 @@ class MainActivity : Activity() {
                                         android.graphics.pdf.PdfRenderer(pfd).use { renderer -> renderer.pageCount }
                                     }
                                 }.getOrNull()
-                                val category = when {
-                                    relative.contains("Conectores PIN Out", true) -> "Conector e pinagem"
-                                    relative.contains("Diagramas", true) -> "Diagrama elétrico / módulo"
-                                    relative.contains("Localiza", true) -> "Localização de componentes"
-                                    relative.contains("Manual do Proprietário", true) -> "Manual do proprietário"
-                                    else -> "Descrição de sistema / procedimento"
-                                }
+                                val category = FreemontManualCatalog.category(relative).label
                                 runOnUiThread { WorkshopLibraryV2.addDocument(this, output.name, docUri, pageCount, category) }
                                 imported++
                             }
@@ -1274,8 +1268,26 @@ class MainActivity : Activity() {
             text = "Os PDFs importados pelo pacote ZIP ficam no armazenamento privado do Aurora. PDFs escolhidos individualmente permanecem na origem e dependem da permissão concedida. Cada documento mantém nome, categoria e quantidade de páginas quando reconhecida."
             textSize = 11f; setTextColor(Color.rgb(190, 207, 229))
         })
-        docs.forEach { doc ->
-            panel.addView(makeButton("▤  ${doc.name} • ${doc.pageCount?.let { "$it pág." } ?: "PDF"}", false).apply {
+        val documentSearch = EditText(this).apply {
+            hint = "Filtrar por documento, sistema ou categoria"
+            setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            background = rounded(Color.rgb(10, 17, 33), 10, Color.rgb(47, 65, 94), 1)
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+        }
+        val documentRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(documentSearch)
+        panel.addView(documentRows)
+        fun renderDocuments(query: String) {
+            documentRows.removeAllViews()
+            val filteredDocs = docs.filter { doc ->
+                query.isBlank() || doc.name.contains(query, true) || doc.note.contains(query, true)
+            }
+            filteredDocs.forEach { doc ->
+                documentRows.addView(TextView(this).apply {
+                    text = doc.note.ifBlank { "Documento técnico" } + " • " + (doc.pageCount?.let { "$it páginas" } ?: "páginas não identificadas")
+                    textSize = 10f; setTextColor(Color.rgb(72, 220, 255)); setPadding(dp(8), dp(6), dp(8), 0)
+                })
+                documentRows.addView(makeButton("▤  ${doc.name}", false).apply {
                 setOnClickListener {
                     val open = Intent(this@MainActivity, ManualPdfActivity::class.java).apply {
                         data = Uri.parse(doc.uri)
@@ -1285,8 +1297,18 @@ class MainActivity : Activity() {
                     }
                     startActivity(open)
                 }
+                })
+            }
+            if (filteredDocs.isEmpty()) documentRows.addView(TextView(this).apply {
+                text = "Nenhum documento corresponde à pesquisa."; setTextColor(Color.WHITE); textSize = 12f
             })
         }
+        documentSearch.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderDocuments(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        renderDocuments("")
         if (docs.isEmpty()) panel.addView(TextView(this).apply {
             text = "Nenhum manual PDF importado ainda."; setTextColor(Color.WHITE); textSize = 12f
         })
