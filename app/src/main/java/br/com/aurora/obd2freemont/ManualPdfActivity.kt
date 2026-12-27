@@ -61,8 +61,12 @@ class ManualPdfActivity : Activity() {
         root.addView(controls)
         setContentView(root)
         try {
-            descriptor = contentResolver.openFileDescriptor(uri, "r")
-                ?: throw IllegalStateException("Não foi possível abrir o PDF.")
+            descriptor = if (uri.scheme == "file") {
+                ParcelFileDescriptor.open(java.io.File(uri.path ?: throw IllegalStateException("Caminho PDF inválido.")),
+                    ParcelFileDescriptor.MODE_READ_ONLY)
+            } else {
+                contentResolver.openFileDescriptor(uri, "r")
+            } ?: throw IllegalStateException("Não foi possível abrir o PDF.")
             renderer = PdfRenderer(descriptor!!)
             if (renderer!!.pageCount <= 0) throw IllegalStateException("PDF sem páginas.")
             showPage(pageIndex.coerceAtMost(renderer!!.pageCount - 1))
