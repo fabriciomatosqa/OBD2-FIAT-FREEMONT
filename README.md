@@ -181,3 +181,10 @@ O pacote de referência recebido contém 80 PDFs distribuídos em:
 - 1 manual do proprietário.
 
 Os PDFs permanecem como documentos de referência a importar no próprio aparelho; este repositório não redistribui o conteúdo integral dos manuais. O índice de DTC deve preservar o nome exato do PDF e a página PDF (contagem iniciada em 1). O inventário não certifica sozinho a aplicação por VIN, ano/modelo, calibração ou mercado.
+
+
+## Etapa 13 — Biblioteca de reparação (0.0.48)
+- Inventário dos 80 PDFs/2.231 páginas do pacote documental recebido, com classificação por tipo e fontes prioritárias no código.
+- Referências técnicas prioritárias para PCM, PCM/41TE-GPEC, conectores, centrais e pontos de massa.
+- Documento de escopo, rastreabilidade, limites e pendências em `docs/ETAPA-13-BIBLIOTECA-REPARACAO.md`.
+- Os PDFs são importados localmente; não são redistribuídos no repositório. Títulos DTC não são tratados como diagnóstico conclusivo e pinagens/especificações exigem conferência na página original.
