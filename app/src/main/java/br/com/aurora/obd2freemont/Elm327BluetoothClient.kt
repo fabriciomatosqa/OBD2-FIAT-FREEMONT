@@ -32,9 +32,10 @@ internal class Elm327BluetoothClient {
                 candidate = device.createInsecureRfcommSocketToServiceRecord(sppUuid)
                 candidate.connect()
             }
-            socket = candidate
-            input = candidate.inputStream
-            output = candidate.outputStream
+            val connectedSocket = candidate ?: throw IllegalStateException("Socket Bluetooth não criado")
+            socket = connectedSocket
+            input = connectedSocket.inputStream
+            output = connectedSocket.outputStream
         } catch (error: Exception) {
             runCatching { candidate?.close() }
             disconnect()
