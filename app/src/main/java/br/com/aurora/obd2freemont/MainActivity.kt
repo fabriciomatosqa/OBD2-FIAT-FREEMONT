@@ -58,7 +58,7 @@ class MainActivity : Activity() {
     private val devices = mutableListOf<BluetoothDevice>()
     private val metricViews = mutableMapOf<String, TextView>()
     private val telemetryCharts = mutableMapOf<String, AuroraTelemetryChartView>()
-    private var supportedPids: Set<Int> = emptySet()
+    @Volatile private var supportedPids: Set<Int> = emptySet()
     @Volatile private var activeElmProtocolNumber: String? = null
     @Volatile private var lastEcuIdentity: Elm327Protocol.EcuIdentity? = null
     private var lastSavedDiagnostic: File? = null
@@ -1581,10 +1581,24 @@ class MainActivity : Activity() {
                 obdClient.connect(device)
                 val init = listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "ATAT1", "ATST64")
                 init.forEach { command(it) }
+                // Descobre somente os blocos anunciados pela ECU e repete o primeiro mapa
+                // uma vez, pois alguns ELM clonados precisam de uma segunda consulta após ATSP0.
                 val discovered = linkedSetOf<Int>()
-                listOf(0x00, 0x20, 0x40).forEach { base ->
-                    runCatching { Elm327Protocol.supportedPids(command("01%02X".format(base)), base) }
-                        .getOrDefault(emptySet()).let { discovered.addAll(it) }
+                var basePid = 0x00
+                repeat(3) {
+                    var block = runCatching {
+                        Elm327Protocol.supportedPids(command("01%02X".format(basePid)), basePid)
+                    }.getOrDefault(emptySet())
+                    if (basePid == 0x00 && block.isEmpty()) {
+                        Thread.sleep(450)
+                        block = runCatching {
+                            Elm327Protocol.supportedPids(command("0100"), 0x00)
+                        }.getOrDefault(emptySet())
+                    }
+                    discovered.addAll(block)
+                    val nextBlockPid = basePid + 0x20
+                    if (block.isEmpty() || nextBlockPid !in block || basePid >= 0x40) return@repeat
+                    basePid = nextBlockPid
                 }
                 supportedPids = discovered
                 val adapterId = runCatching { command("ATI") }.getOrNull()
@@ -2646,8 +2660,29 @@ DADOS FICTÍCIOS PARA TESTE — NÃO REPRESENTAM A CONDIÇÃO REAL DO VEÍCULO."
                     updateTelemetryChart("MAP", numericPayload(map, "410B", 1) { it[0].toFloat() })
                     updateTelemetryChart("Pressão combustível", numericPayload(fuelPressure, "410A", 1) { (it[0] * 3).toFloat() })
                 }
+                val validLiveCount = listOf(
+                    numericPayload(rpm, "410C", 2) { (it[0] * 256 + it[1]) / 4f },
+                    numericPayload(coolant, "4105", 1) { (it[0] - 40).toFloat() },
+                    numericPayload(speed, "410D", 1) { it[0].toFloat() },
+                    numericPayload(load, "4104", 1) { it[0] * 100f / 255f },
+                    numericPayload(map, "410B", 1) { it[0].toFloat() }
+                ).count { it != null }
+                runOnUiThread {
+                    if (validLiveCount > 0) {
+                        showStatus("Monitoramento ativo • $validLiveCount parâmetros válidos", true)
+                    } else {
+                        showStatus("Conectado ao adaptador • ECU sem resposta aos PIDs consultados", false)
+                        if (logResult) append(
+                            "DIAGNÓSTICO DA COMUNICAÇÃO AO VIVO\\n" +
+                            "RPM: $rpm\\nTemperatura: $coolant\\nVelocidade: $speed\\n" +
+                            "Carga: $load\\nMAP: $map\\n" +
+                            "Verifique ignição ligada, motor em funcionamento quando aplicável, " +
+                            "protocolo detectado e compatibilidade do adaptador."
+                        )
+                    }
+                }
                 val report = if (logResult) buildString {
-                    append("DADOS DO MOTOR • OBD-II\n")
+                    append("DADOS DO MOTOR • OBD-II\\n")
                     append("RPM: ${decodeRpm(rpm)}\n")
                     append("Temperatura do arrefecimento: ${decodeCoolant(coolant)}\n")
                     append("Temperatura do ar admitido: ${decodeTemperature(intake, "410F")}\n")
