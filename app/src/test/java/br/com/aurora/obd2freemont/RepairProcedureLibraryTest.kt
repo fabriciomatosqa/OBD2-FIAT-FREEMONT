@@ -11,8 +11,9 @@ class RepairProcedureLibraryTest {
         assertEquals("DIAGNOSTICO MOTOR E CAMBIO.pdf", procedure.sourceFile)
         assertEquals(14, procedure.pdfPage)
         assertTrue(procedure.applicabilityWarning.contains("VIN"))
-        assertTrue(procedure.steps.any { it.id == "oem" })
-        assertTrue(procedure.steps.any { it.id == "verify" })
+        // P0706 uses the dedicated OEM flow, not the generic "oem" worksheet step.
+        assertTrue(procedure.steps.any { it.id == "p0706-current" })
+        assertTrue(procedure.steps.any { it.id == "p0706-verify" })
     }
 
     @Test fun everyWorksheetHasEvidenceCaptureAndNoInventedSpecs() {
