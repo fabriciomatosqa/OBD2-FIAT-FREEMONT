@@ -1585,7 +1585,7 @@ class MainActivity : Activity() {
                 // uma vez, pois alguns ELM clonados precisam de uma segunda consulta após ATSP0.
                 val discovered = linkedSetOf<Int>()
                 var basePid = 0x00
-                repeat(3) {
+                for (blockIndex in 0 until 3) {
                     var block = runCatching {
                         Elm327Protocol.supportedPids(command("01%02X".format(basePid)), basePid)
                     }.getOrDefault(emptySet())
@@ -1597,7 +1597,7 @@ class MainActivity : Activity() {
                     }
                     discovered.addAll(block)
                     val nextBlockPid = basePid + 0x20
-                    if (block.isEmpty() || nextBlockPid !in block || basePid >= 0x40) return@repeat
+                    if (block.isEmpty() || nextBlockPid !in block || basePid >= 0x40) break
                     basePid = nextBlockPid
                 }
                 supportedPids = discovered
