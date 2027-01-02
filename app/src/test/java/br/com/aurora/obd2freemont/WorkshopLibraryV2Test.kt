@@ -74,8 +74,8 @@ class WorkshopLibraryV2Test {
         assertFalse(WorkshopLibraryV2.isSafeToPublishValue(record))
     }
 
-    @Test fun dtcIndexSupportsMultiTermSearchAcrossCodeAndSystem() {
-        val matches = FreemontWorkshopDatabase.search("P0706 transmission")
+    @Test fun dtcIndexSupportsMultiTermSearchAcrossCodeAndSource() {
+        val matches = FreemontWorkshopDatabase.search("P0706 pdf")
         assertTrue(matches.isNotEmpty())
         assertTrue(matches.any { it.code.equals("P0706", true) })
     }
