@@ -75,9 +75,9 @@ class WorkshopLibraryV2Test {
     }
 
     @Test fun dtcIndexSupportsMultiTermSearchAcrossCodeAndSystem() {
-        val matches = FreemontWorkshopDatabase.search("P000A motor")
+        val matches = FreemontWorkshopDatabase.search("P0706 transmission")
         assertTrue(matches.isNotEmpty())
-        assertTrue(matches.any { it.code.equals("P000A", true) })
+        assertTrue(matches.any { it.code.equals("P0706", true) })
     }
 
     @Test fun dtcIndexEntriesHaveValidSourceReferences() {
