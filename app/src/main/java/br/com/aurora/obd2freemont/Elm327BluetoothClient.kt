@@ -4,6 +4,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.IOException
 import java.util.UUID
 
 /** Bluetooth Classic SPP transport for ELM327 adapters. All commands are serialized. */
@@ -16,14 +17,27 @@ internal class Elm327BluetoothClient {
     @Synchronized
     fun connect(device: BluetoothDevice) {
         disconnect()
-        val candidate = device.createRfcommSocketToServiceRecord(sppUuid)
+        var candidate: BluetoothSocket? = null
         try {
-            candidate.connect()
+            // Alguns adaptadores ELM327 clonados aceitam somente SPP sem pareamento seguro.
+            candidate = try {
+                device.createRfcommSocketToServiceRecord(sppUuid)
+            } catch (_: Exception) {
+                device.createInsecureRfcommSocketToServiceRecord(sppUuid)
+            }
+            try {
+                candidate.connect()
+            } catch (secureError: IOException) {
+                runCatching { candidate?.close() }
+                candidate = device.createInsecureRfcommSocketToServiceRecord(sppUuid)
+                candidate.connect()
+            }
             socket = candidate
             input = candidate.inputStream
             output = candidate.outputStream
         } catch (error: Exception) {
-            runCatching { candidate.close() }
+            runCatching { candidate?.close() }
+            disconnect()
             throw error
         }
     }
@@ -32,26 +46,43 @@ internal class Elm327BluetoothClient {
     fun command(command: String): String {
         val out = output ?: throw IllegalStateException("Sem conexão Bluetooth com o ELM327")
         val ins = input ?: throw IllegalStateException("Canal de leitura OBD2 indisponível")
-        while (ins.available() > 0) if (ins.read() < 0) break
-        out.write((command.trim() + "\r").toByteArray(Charsets.US_ASCII))
+        if (socket?.isConnected != true) throw IllegalStateException("Conexão Bluetooth com o ELM327 foi encerrada")
+
+        // Descarta somente bytes antigos já disponíveis antes de enviar o novo comando.
+        var discarded = 0
+        while (ins.available() > 0 && discarded < 4096) {
+            if (ins.read() < 0) break
+            discarded++
+        }
+
+        out.write((command.trim().replace(" ", "") + "\r").toByteArray(Charsets.US_ASCII))
         out.flush()
+
         val response = StringBuilder()
         val deadline = System.currentTimeMillis() + 8000
-        var lastByteAt = System.currentTimeMillis()
+        var lastByteAt = 0L
         while (System.currentTimeMillis() < deadline) {
-            if (ins.available() > 0) {
-                val value = ins.read()
-                if (value < 0) break
-                if (value.toChar() == '>') break
-                response.append(value.toChar())
-                lastByteAt = System.currentTimeMillis()
-                if (response.length > 4096) throw IllegalStateException("Resposta ELM327 excedeu o limite esperado")
+            val available = ins.available()
+            if (available > 0) {
+                repeat(minOf(available, 4096 - response.length)) {
+                    val value = ins.read()
+                    if (value < 0) return@repeat
+                    if (value.toChar() == '>') {
+                        return response.toString().replace("\r", " ").replace("\n", " ").trim()
+                    }
+                    response.append(value.toChar())
+                    lastByteAt = System.currentTimeMillis()
+                }
+                if (response.length >= 4096) {
+                    throw IllegalStateException("Resposta ELM327 excedeu o limite esperado")
+                }
             } else {
-                if (response.isNotEmpty() && System.currentTimeMillis() - lastByteAt > 450) break
-                Thread.sleep(20)
+                // Aguarda fragmentos mais lentos; sem prompt, encerra após silêncio estável.
+                if (lastByteAt > 0 && System.currentTimeMillis() - lastByteAt > 1000) break
+                Thread.sleep(15)
             }
         }
-        if (response.isEmpty()) throw IllegalStateException("Sem resposta do ELM327 para $command")
+        if (response.isEmpty()) throw IllegalStateException("Sem resposta do ELM327 para $command (tempo esgotado)")
         return response.toString().replace("\r", " ").replace("\n", " ").trim()
     }
 
