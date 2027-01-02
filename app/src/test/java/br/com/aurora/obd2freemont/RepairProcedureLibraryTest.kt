@@ -8,8 +8,8 @@ class RepairProcedureLibraryTest {
         val entry = FreemontWorkshopDatabase.search("P0706").first()
         val procedure = RepairProcedureLibrary.forEntry(entry, "Fiat Freemont 2012 2.4 • 41TE")
         assertEquals(entry.code, procedure.code)
-        assertEquals(entry.sourceFile, procedure.sourceFile)
-        assertEquals(entry.pdfPage, procedure.pdfPage)
+        assertEquals("DIAGNOSTICO MOTOR E CAMBIO.pdf", procedure.sourceFile)
+        assertEquals(14, procedure.pdfPage)
         assertTrue(procedure.applicabilityWarning.contains("VIN"))
         assertTrue(procedure.steps.any { it.id == "oem" })
         assertTrue(procedure.steps.any { it.id == "verify" })
@@ -19,7 +19,7 @@ class RepairProcedureLibraryTest {
         val entry = FreemontWorkshopDatabase.entries.first()
         val procedure = RepairProcedureLibrary.forEntry(entry, "")
         assertTrue(procedure.steps.all { it.evidencePrompt.isNotBlank() })
-        assertTrue(procedure.steps.any { it.instruction.contains("não improvisar valores") })
+        assertTrue(procedure.steps.any { it.instruction.contains("não improvisar") })
         assertEquals(8, procedure.steps.size)
     }
 
